@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import { API_URL } from "../config";
-import type { Analysis, Line, Progress, Risk, SosCall } from "./types";
+import type { Analysis, Line, LineSummary, Progress, Risk, SosCall } from "./types";
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(API_URL + path, init);
@@ -61,7 +61,7 @@ export const api = {
   sosStatus: (id: string) => request<SosCall>(`/api/sos/${id}`),
   reportRisk: (body: { user_id: string; type: string; label: string; severity: string; lat: number; lng: number }) =>
     request("/api/risks", json(body)),
-  lines: () => request<Line[]>("/api/transit/lines"),
+  lines: () => request<LineSummary[]>("/api/transit/lines"),
   line: (id: string) => request<Line>(`/api/transit/lines/${id}`),
   track: (body: { line_id: string; lat: number; lng: number; target_stop_id?: string }) => request<Progress>("/api/transit/track", json(body)),
 };
