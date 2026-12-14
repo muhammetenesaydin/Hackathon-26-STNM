@@ -90,3 +90,16 @@ def test_transit_progress(client):
     p = client.post("/api/transit/track", json={"line_id": "D1", "lat": target["lat"], "lng": target["lng"],
                                                 "target_stop_id": target["id"]}).json()
     assert p["arrived"]
+
+
+def test_transit_published_plans_require_stop_coordinates(client):
+    lines = client.get("/api/transit/lines").json()
+    plans = {line["ref"]: line for line in lines if line.get("route_image_url")}
+    assert plans.keys() == {"1", "2", "3", "4", "6", "7", "9", "10", "14-B"}
+    assert all(not plan["tracking_available"] and not plan["stop_count"] for plan in plans.values())
+
+    plan = client.get("/api/transit/lines/erzincan-14-b").json()
+    assert plan["published_stops"] == ["KYK", "Dörtyol", "ULA KYK", "Yalnızbağ Yerleşkesi"]
+    assert plan["shape"] == plan["stops"] == []
+    result = client.post("/api/transit/track", json={"line_id": plan["id"], "lat": 39.75, "lng": 39.49})
+    assert result.status_code == 409

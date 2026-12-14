@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { api } from "../api/client";
-import type { Line, Progress, Stop } from "../api/types";
+import type { Line, LineSummary, Progress, Stop } from "../api/types";
 import LeafletMap from "../components/LeafletMap";
 import { BigButton, Card, colors, styles } from "../components/ui";
 import { pointAlong, spokenDistance } from "../services/geo";
@@ -13,8 +13,8 @@ const SIM_STEP_M = 40;   // simülasyonda saniyede ilerlenen mesafe (gerçek oto
 const TRACK_MS = 2000;
 
 export default function TransitScreen() {
-  const { pos, setSimulated, setMode } = useApp();
-  const [lines, setLines] = useState<{ id: string; ref: string; name: string; verified: boolean; stop_count?: number }[]>([]);
+  const { pos, source, setSimulated, setMode } = useApp();
+  const [lines, setLines] = useState<LineSummary[]>([]);
   const [line, setLine] = useState<Line | null>(null);
   const [target, setTarget] = useState<Stop | null>(null);
   const [tracking, setTracking] = useState(false);
@@ -23,16 +23,35 @@ export default function TransitScreen() {
   const [error, setError] = useState("");
   const said = useRef(new Set<string>());
   const lastNext = useRef<string | null>(null);
-  const posRef = useRef(pos);
-  posRef.current = pos;
+  const position = useRef({ pos, source });
+  position.current = { pos, source };
 
   useEffect(() => { api.lines().then(setLines).catch((e) => setError(e.message)); }, []);
 
   async function chooseLine(id: string) {
-    const l = await api.line(id);
-    setLine(l);
-    setTarget(null);
-    say(`${l.ref} hattı seçildi. ${l.stops.length} durak var. İneceğiniz durağı seçin.`, "low", { dedupeMs: 0 });
+    setError("");
+    try {
+      const selected = await api.line(id);
+      setLine(selected);
+      setTarget(null);
+      setProg(null);
+      const detail = selected.stops.length
+        ? `${selected.stops.length} durak var. İneceğiniz durağı seçin.`
+        : "Güzergâh planı açıldı. Bu hat için GPS takibi henüz kullanılamıyor.";
+      say(`${selected.ref} hattı seçildi. ${detail}`, "low", { dedupeMs: 0 });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Hat açılamadı.");
+    }
+  }
+
+  async function openSource(url?: string) {
+    if (!url) return;
+    setError("");
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setError("Kaynak bağlantısı açılamadı.");
+    }
   }
 
   function announce(key: string, text: string, kind: "low" | "medium" | "high" | "stop") {
@@ -47,12 +66,15 @@ export default function TransitScreen() {
     setProg(p);
     const t = p.target;
     // Varış her şeyden önce gelir; vardıktan sonra başka duyuru yapılmaz
-    if (t && p.arrived) {
-      announce(`arr-${t.id}`, `${t.name} durağına geldiniz. Şimdi inin.`, "stop");
-      setTimeout(() => stop(true), 1500);
-      return;
+    if (t && p.on_route && p.arrived) {
+      announce(`arr-${t.id}`, `${t.name} durağına geldiniz.`, "stop");
+      stop(true);
+      return true;
     }
-    if (!p.on_route) announce(`off-${Math.floor(p.along_m / 200)}`, `Güzergâhtan ${p.off_route_m} metre uzaktasınız.`, "medium");
+    if (!p.on_route) {
+      announce(`off-${Math.floor(p.along_m / 200)}`, `Güzergâhtan ${p.off_route_m} metre uzaktasınız.`, "medium");
+      return false;
+    }
     const n = p.next_stop;
     if (n) {
       if (lastNext.current && lastNext.current !== n.id) {
@@ -63,18 +85,21 @@ export default function TransitScreen() {
         announce(`near-${n.id}`, `Yaklaşan durak: ${n.name}, ${spokenDistance(n.remaining_m ?? 0)}.`, "low");
       }
     }
-    if (t) {
+    if (t && (p.stops_until_target ?? 0) > 0) {
       const r = t.remaining_m ?? 9999;
       if (p.stops_until_target === 2) announce(`two-${t.id}`, `${t.name} durağına iki durak kaldı.`, "low");
-      if (r < 450) announce(`prep-${t.id}`, `Bir sonraki durak sizin durağınız: ${t.name}. Hazırlanın, düğmeye basın.`, "medium");
+      if (p.stops_until_target === 1 && r < 450) announce(`prep-${t.id}`, `Bir sonraki durak sizin durağınız: ${t.name}. Hazırlanın, düğmeye basın.`, "medium");
       if (r < 150) announce(`soon-${t.id}`, `${t.name} durağına ${spokenDistance(r)} kaldı. Kapıya yönelin.`, "high");
     }
+    return false;
   }
 
   // Konum takibi döngüsü (gerçek GPS veya simülasyon)
   useEffect(() => {
     if (!tracking || !line) return;
     setMode("transit");
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let simDist = 0;
     if (sim) {
       // simülasyonu hedeften ~3 durak önce başlat
@@ -82,7 +107,12 @@ export default function TransitScreen() {
       simDist = line.stops[Math.max(0, ti - 3)].dist_from_start_m;
     }
     const tick = async (advance: boolean) => {
-      let p = posRef.current;
+      const { pos: current, source: currentSource } = position.current;
+      if (!sim && currentSource !== "gps") {
+        timer = setTimeout(() => tick(false), TRACK_MS);
+        return;
+      }
+      let p = current;
       if (sim) {
         if (advance) simDist += (SIM_STEP_M * TRACK_MS) / 1000;
         const [lat, lng] = pointAlong(line.shape, simDist);
@@ -90,14 +120,21 @@ export default function TransitScreen() {
         setSimulated(p);
       }
       try {
-        handle(await api.track({ line_id: line.id, lat: p.lat, lng: p.lng, target_stop_id: target?.id }));
-      } catch (e: any) {
-        setError(e.message);
+        const progress = await api.track({ line_id: line.id, lat: p.lat, lng: p.lng, target_stop_id: target?.id });
+        if (!active || handle(progress)) return;
+      } catch (e) {
+        if (!active) return;
+        setError(e instanceof Error ? e.message : "Konum takip edilemedi.");
       }
+      timer = setTimeout(() => tick(true), TRACK_MS);
     };
-    tick(false);
-    const t = setInterval(() => tick(true), TRACK_MS);
-    return () => clearInterval(t);
+    void tick(false);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      setSimulated(null);
+      setMode("idle");
+    };
   }, [tracking, sim, line?.id, target?.id]);
 
   function start() {
@@ -120,8 +157,36 @@ export default function TransitScreen() {
         <Text style={styles.muted}>Bineceğiniz hattı seçin.</Text>
         {error ? <Text style={{ color: "#fca5a5" }}>{error}</Text> : null}
         {lines.map((l) => (
-          <BigButton key={l.id} label={`${l.ref}`} hint={`${l.name}${l.verified ? "" : " · doğrulanmamış demo veri"}`} onPress={() => chooseLine(l.id)} />
+          <BigButton
+            key={l.id}
+            label={l.ref}
+            hint={l.route_image_url ? `${l.name} · güzergâh planı` : l.name}
+            onPress={() => chooseLine(l.id)}
+          />
         ))}
+      </ScrollView>
+    );
+  }
+
+  if (line.tracking_available === false && line.route_image_url) {
+    return (
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollScreen}>
+        <Text style={styles.h1} accessibilityRole="header">{line.name}</Text>
+        <Text style={styles.text}>{line.data_note}</Text>
+        {line.published_stops?.length ? (
+          <Text style={styles.text}>Tarifedeki duraklar: {line.published_stops.join(", ")}.</Text>
+        ) : null}
+        <Image
+          accessibilityLabel={`${line.ref} hattı güzergâh krokisi`}
+          source={{ uri: line.route_image_url }}
+          style={{ width: "100%", aspectRatio: 1.35 }}
+          resizeMode="contain"
+          onError={() => setError("Güzergâh görseli yüklenemedi. Kaynak sayfadan açabilirsiniz.")}
+        />
+        {error ? <Text style={styles.text} accessibilityLiveRegion="polite">{error}</Text> : null}
+        {line.source_url ? <BigButton label="Hat haritasının kaynağını aç" onPress={() => openSource(line.source_url)} /> : null}
+        {line.stop_source_url ? <BigButton label="Durak tarifesinin kaynağını aç" onPress={() => openSource(line.stop_source_url)} /> : null}
+        <BigButton label="Hat listesine dön" onPress={() => { setError(""); setLine(null); }} />
       </ScrollView>
     );
   }
@@ -174,7 +239,9 @@ export default function TransitScreen() {
         <BigButton color="#dc2626" label="Takibi durdur" onPress={() => stop()} />
       ) : (
         <View style={styles.row}>
-          <BigButton style={{ flex: 1 }} label="Takibi başlat" hint="Gerçek GPS" disabled={!target} onPress={() => { setSim(false); start(); }} />
+          {line.verified ? (
+            <BigButton style={{ flex: 1 }} label="Takibi başlat" hint="Gerçek GPS" disabled={!target || source !== "gps"} onPress={() => { setSim(false); start(); }} />
+          ) : null}
           <BigButton style={{ flex: 1 }} color="#7c3aed" label="Simülasyon" hint="Demo: otobüs hareketi" disabled={!target} onPress={() => { setSim(true); start(); }} />
         </View>
       )}

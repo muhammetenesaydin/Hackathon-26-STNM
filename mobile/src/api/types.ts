@@ -48,16 +48,24 @@ export interface Stop {
   direct_m?: number;
 }
 
-export interface Line {
+export interface LineSummary {
   id: string;
   ref: string;
   name: string;
   color: string;
   verified: boolean;
   data_note: string;
+  tracking_available?: boolean;
+  route_image_url?: string;
+  source_url?: string;
+  published_stops?: string[];
+  stop_source_url?: string;
+  stop_count?: number;
+}
+
+export interface Line extends LineSummary {
   stops: Stop[];
   shape: [number, number][];
-  stop_count?: number;
 }
 
 export interface Progress {

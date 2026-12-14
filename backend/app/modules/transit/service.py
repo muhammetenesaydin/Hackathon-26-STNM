@@ -25,6 +25,10 @@ def load_lines() -> dict:
     return lines
 
 
+def can_track(line: dict) -> bool:
+    return bool(line["stops"]) and len(line["shape"]) >= 2
+
+
 def _project(lat, lng, a, b):
     """Noktayı a-b doğru parçasına izdüşürür (küçük mesafelerde düzlem yaklaşımı)."""
     k = math.cos(math.radians(lat))
@@ -55,6 +59,7 @@ def progress(line_id: str, lat: float, lng: float, target_stop_id: Optional[str]
         if d < best[0]:
             best = (d, cum[i - 1] + t * (cum[i] - cum[i - 1]))
     off_route_m, along = best
+    on_route = off_route_m <= 60
 
     stops = line["stops"]
     upcoming = [s for s in stops if s["dist_from_start_m"] >= along - 25]
@@ -75,10 +80,10 @@ def progress(line_id: str, lat: float, lng: float, target_stop_id: Optional[str]
         "line_id": line_id,
         "along_m": round(along),
         "off_route_m": round(off_route_m),
-        "on_route": off_route_m <= 60,
+        "on_route": on_route,
         "next_stop": info(next_stop),
         "after_next": info(upcoming[1]) if len(upcoming) > 1 else None,
         "target": tgt,
         "stops_until_target": stops_left,
-        "arrived": bool(tgt and tgt["remaining_m"] <= 30 and tgt["direct_m"] <= 60),
+        "arrived": bool(on_route and tgt and -60 <= tgt["dist_from_start_m"] - along <= 30 and tgt["direct_m"] <= 60),
     }

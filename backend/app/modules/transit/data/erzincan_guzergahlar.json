@@ -1,0 +1,120 @@
+{
+  "city": "Erzincan",
+  "lines": [
+    {
+      "id": "erzincan-1",
+      "ref": "1",
+      "name": "1 Nolu Hat",
+      "color": "#dc2626",
+      "verified": false,
+      "data_note": "Güzergâh krokisi. GPS takibi için durak koordinatları gerekli.",
+      "route_image_url": "https://erzincankenticiulasim.com.tr/hooboagr/2022/12/1-1024x649.jpg",
+      "source_url": "https://erzincankenticiulasim.com.tr/guzergahlar/",
+      "stops": [],
+      "shape": []
+    },
+    {
+      "id": "erzincan-2",
+      "ref": "2",
+      "name": "2 Nolu Hat",
+      "color": "#dc2626",
+      "verified": false,
+      "data_note": "Güzergâh krokisi. GPS takibi için durak koordinatları gerekli.",
+      "route_image_url": "https://erzincankenticiulasim.com.tr/hooboagr/2026/01/sxQ9ZYQb4ufwE32-1024x685.jpg",
+      "source_url": "https://erzincankenticiulasim.com.tr/guzergahlar/",
+      "stops": [],
+      "shape": []
+    },
+    {
+      "id": "erzincan-3",
+      "ref": "3",
+      "name": "3 Nolu Hat",
+      "color": "#dc2626",
+      "verified": false,
+      "data_note": "Güzergâh krokisi. GPS takibi için durak koordinatları gerekli.",
+      "route_image_url": "https://erzincankenticiulasim.com.tr/hooboagr/2022/12/3-1024x650.jpg",
+      "source_url": "https://erzincankenticiulasim.com.tr/guzergahlar/",
+      "stops": [],
+      "shape": []
+    },
+    {
+      "id": "erzincan-4",
+      "ref": "4",
+      "name": "4 Nolu Hat",
+      "color": "#dc2626",
+      "verified": false,
+      "data_note": "Güzergâh krokisi. GPS takibi için durak koordinatları gerekli.",
+      "route_image_url": "https://erzincankenticiulasim.com.tr/hooboagr/2022/12/4-1024x649.jpg",
+      "source_url": "https://erzincankenticiulasim.com.tr/guzergahlar/",
+      "stops": [],
+      "shape": []
+    },
+    {
+      "id": "erzincan-6",
+      "ref": "6",
+      "name": "6 Nolu Hat",
+      "color": "#dc2626",
+      "verified": false,
+      "data_note": "Güzergâh krokisi. GPS takibi için durak koordinatları gerekli.",
+      "route_image_url": "https://erzincankenticiulasim.com.tr/hooboagr/2022/12/6-1024x652.jpg",
+      "source_url": "https://erzincankenticiulasim.com.tr/guzergahlar/",
+      "stops": [],
+      "shape": []
+    },
+    {
+      "id": "erzincan-7",
+      "ref": "7",
+      "name": "7 Nolu Hat",
+      "color": "#dc2626",
+      "verified": false,
+      "data_note": "Güzergâh krokisi. GPS takibi için durak koordinatları gerekli.",
+      "route_image_url": "https://erzincankenticiulasim.com.tr/hooboagr/2022/12/7-1024x647.jpg",
+      "source_url": "https://erzincankenticiulasim.com.tr/guzergahlar/",
+      "stops": [],
+      "shape": []
+    },
+    {
+      "id": "erzincan-9",
+      "ref": "9",
+      "name": "9 Nolu Hat",
+      "color": "#dc2626",
+      "verified": false,
+      "data_note": "Güzergâh krokisi. GPS takibi için durak koordinatları gerekli.",
+      "route_image_url": "https://erzincankenticiulasim.com.tr/hooboagr/2022/12/9-1024x650.jpg",
+      "source_url": "https://erzincankenticiulasim.com.tr/guzergahlar/",
+      "stops": [],
+      "shape": []
+    },
+    {
+      "id": "erzincan-10",
+      "ref": "10",
+      "name": "10 Nolu Hat",
+      "color": "#dc2626",
+      "verified": false,
+      "data_note": "Güzergâh krokisi. GPS takibi için durak koordinatları gerekli.",
+      "route_image_url": "https://erzincankenticiulasim.com.tr/hooboagr/2022/12/10-1024x651.jpg",
+      "source_url": "https://erzincankenticiulasim.com.tr/guzergahlar/",
+      "stops": [],
+      "shape": []
+    },
+    {
+      "id": "erzincan-14-b",
+      "ref": "14-B",
+      "name": "Erzincan Merkez – Yalnızbağ Yerleşkesi",
+      "color": "#dc2626",
+      "verified": false,
+      "data_note": "Güzergâh krokisi. GPS takibi için durak koordinatları gerekli.",
+      "route_image_url": "https://erzincankenticiulasim.com.tr/hooboagr/2022/12/14_b-1024x810.jpg",
+      "source_url": "https://erzincankenticiulasim.com.tr/guzergahlar/",
+      "published_stops": [
+        "KYK",
+        "Dörtyol",
+        "ULA KYK",
+        "Yalnızbağ Yerleşkesi"
+      ],
+      "stop_source_url": "https://erzincan.bel.tr/upload/icerikdosyalar/gmmwGsVrwnjH7YW.pdf",
+      "stops": [],
+      "shape": []
+    }
+  ]
+}
