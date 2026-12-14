@@ -2,17 +2,22 @@ import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
 import type { Severity } from "../api/types";
 
-/** Risk seviyesine göre ayırt edilebilir titreşim desenleri. Web'de navigator.vibrate kullanılır. */
-const WEB_PATTERNS: Record<Severity | "stop" | "sos", number[]> = {
+export type VibrationKind = Severity | "approach" | "stop" | "sos";
+
+/** Risk ve durak yaklaşma seviyesine göre ayırt edilebilir titreşim desenleri. */
+const WEB_PATTERNS: Record<VibrationKind, number[]> = {
   low: [40],
-  medium: [120],
-  high: [200, 100, 200],
+  medium: [140],
+  approach: [220, 100, 220, 100, 220],
+  high: [250, 100, 250, 100, 250],
   critical: [400, 100, 400, 100, 400],
-  stop: [150, 80, 150],
+  stop: [300, 90, 300, 90, 300, 90, 300, 90, 450],
   sos: [600, 200, 600],
 };
 
-export async function vibrate(kind: Severity | "stop" | "sos") {
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function vibrate(kind: VibrationKind) {
   if (Platform.OS === "web") {
     (navigator as any).vibrate?.(WEB_PATTERNS[kind]);
     return;
@@ -23,14 +28,30 @@ export async function vibrate(kind: Severity | "stop" | "sos") {
         return Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       case "medium":
         return Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-      case "stop":
-        return Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      case "approach": {
+        // Hedef durağa yaklaşırken: 3 güçlü darbe
+        for (let i = 0; i < 3; i++) {
+          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+          await sleep(170);
+        }
+        return;
+      }
+      case "stop": {
+        // İneceğiniz durak: cepte bile kaçırılmayacak 5 güçlü art arda darbe
+        for (let i = 0; i < 5; i++) {
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          await sleep(110);
+          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+          await sleep(150);
+        }
+        return;
+      }
       default: {
         // yüksek/kritik/SOS: art arda güçlü uyarılar
-        const n = kind === "high" ? 2 : 3;
+        const n = kind === "high" ? 3 : 4;
         for (let i = 0; i < n; i++) {
           await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          await new Promise((r) => setTimeout(r, 250));
+          await sleep(220);
         }
       }
     }

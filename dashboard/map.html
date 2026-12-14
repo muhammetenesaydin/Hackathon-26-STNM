@@ -16,11 +16,55 @@
 // ?lat=..&lng=..&line=D1 parametreleri ve postMessage({type:"me",lat,lng}) ile kullanıcı konumu güncellenir.
 const q = new URLSearchParams(location.search);
 const start = [parseFloat(q.get("lat")) || 39.7475, parseFloat(q.get("lng")) || 39.49];
+const meAsBus = q.get("meAsBus") === "1";
 const map = L.map("map", { zoomControl: false }).setView(start, 16);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OSM" }).addTo(map);
 const riskLayer = L.layerGroup().addTo(map);
 const risks = new Map();
-let me = q.get("lat") ? L.circleMarker(start, { radius: 9, color: "#fff", weight: 3, fillColor: "#2f5bd3", fillOpacity: 1 }).addTo(map) : null;
+
+// Küçük insan figürü (Tel Ali) — kullanıcının beklediği konum / durak
+const personIcon = L.divIcon({
+  className: "",
+  iconSize: [34, 38],
+  iconAnchor: [17, 34],
+  html: `<div style="display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))">
+    <svg width="28" height="34" viewBox="0 0 28 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="14" cy="7" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+      <path d="M14 13V23M14 16L7 20M14 16L21 20M14 23L9 32M14 23L19 32" stroke="#1d4ed8" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M14 13V23M14 16L7 20M14 16L21 20M14 23L9 32M14 23L19 32" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>
+  </div>`,
+});
+
+// Sarı otobüs figürü — yaklaşan / hareket eden otobüs
+const busIcon = L.divIcon({
+  className: "",
+  iconSize: [38, 38],
+  iconAnchor: [19, 19],
+  html: `<div style="width:38px;height:38px;border-radius:12px;background:#facc15;border:2.5px solid #1e293b;
+    box-shadow:0 3px 10px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="3" width="16" height="14" rx="3" fill="#1e293b"/>
+      <rect x="6" y="5" width="12" height="6" rx="1.2" fill="#e0f2fe"/>
+      <circle cx="8" cy="14.5" r="1.4" fill="#fef08a"/>
+      <circle cx="16" cy="14.5" r="1.4" fill="#fef08a"/>
+      <rect x="6" y="17" width="3" height="3" rx="1" fill="#1e293b"/>
+      <rect x="15" y="17" width="3" height="3" rx="1" fill="#1e293b"/>
+    </svg>
+  </div>`,
+});
+
+const personLabel = q.get("personLabel") || "Siz (Durak)";
+let me = q.get("lat")
+  ? L.marker(start, { icon: meAsBus ? busIcon : personIcon, zIndexOffset: 550 })
+      .bindTooltip(meAsBus ? "Otobüs" : personLabel, { permanent: !meAsBus, direction: "top", offset: [0, -18] })
+      .addTo(map)
+  : null;
+let bus = q.get("busLat") && q.get("busLng")
+  ? L.marker([parseFloat(q.get("busLat")), parseFloat(q.get("busLng"))], { icon: busIcon, zIndexOffset: 650 })
+      .bindTooltip("Otobüs", { permanent: true, direction: "top", offset: [0, -18] })
+      .addTo(map)
+  : null;
 
 function render() {
   riskLayer.clearLayers();
@@ -47,13 +91,27 @@ async function drawLine(id) {
   });
 }
 function setMe(lat, lng, follow) {
-  if (!me) me = L.circleMarker([lat, lng], { radius: 9, color: "#fff", weight: 3, fillColor: "#2f5bd3", fillOpacity: 1 }).addTo(map);
+  if (!me) {
+    me = L.marker([lat, lng], { icon: meAsBus ? busIcon : personIcon, zIndexOffset: 550 })
+      .bindTooltip(meAsBus ? "Otobüs" : personLabel, { permanent: !meAsBus, direction: "top", offset: [0, -18] })
+      .addTo(map);
+  }
   me.setLatLng([lat, lng]);
+  if (follow) map.panTo([lat, lng]);
+}
+function setBus(lat, lng, follow) {
+  if (!bus) {
+    bus = L.marker([lat, lng], { icon: busIcon, zIndexOffset: 650 })
+      .bindTooltip("Otobüs", { permanent: true, direction: "top", offset: [0, -18] })
+      .addTo(map);
+  }
+  bus.setLatLng([lat, lng]);
   if (follow) map.panTo([lat, lng]);
 }
 window.addEventListener("message", (e) => {
   let d = e.data; try { if (typeof d === "string") d = JSON.parse(d); } catch { return; }
   if (d?.type === "me") setMe(d.lat, d.lng, d.follow !== false);
+  if (d?.type === "bus") setBus(d.lat, d.lng, d.follow !== false);
 });
 document.addEventListener("message", (e) => window.dispatchEvent(new MessageEvent("message", { data: e.data }))); // Android WebView
 
