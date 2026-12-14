@@ -8,7 +8,9 @@ Backend bu servise HTTP ile bağlanır; servis ayrı makinede (GPU sunucusu) ça
 import asyncio
 import logging
 import time
+from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
 from .config import settings
@@ -19,9 +21,28 @@ from .schema import AnalysisResult
 logging.basicConfig(level=settings.LOG_LEVEL, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("vlm")
 
-app = FastAPI(title="YolGözü VLM Servisi", version="1.0")
-
 _providers: dict = {}
+# GPU aynı anda tek kareyi işler. Canlı kareler kuyrukta bekleyip bayatlamasın diye
+# meşgulse kısa sürede vazgeçilir (istemci bir sonraki kareyi gönderir).
+_gpu_lock = asyncio.Semaphore(1)
+LIVE_QUEUE_WAIT_S = 1.5
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if settings.VLM_FALLBACK_PROVIDER == "mock":
+        log.warning("VLM_FALLBACK_PROVIDER=mock yok sayıldı: mock yanıtları gerçek tehlike gibi okunabilir.")
+        settings.VLM_FALLBACK_PROVIDER = ""
+    provider = get_provider(settings.VLM_PROVIDER)
+    if hasattr(provider, "warmup"):
+        try:
+            await provider.warmup()
+        except Exception as e:  # servis yine açılır; /health durumu gösterir
+            log.error("Model ısıtılamadı: %s", e)
+    yield
+
+
+app = FastAPI(title="YolGözü VLM Servisi", version="1.1", lifespan=lifespan)
 
 
 def get_provider(name: str):
@@ -52,25 +73,46 @@ async def _run(fn_name: str, *args) -> AnalysisResult:
 
 
 @app.get("/health")
-def health():
-    return {
+async def health():
+    info = {
         "status": "ok",
         "provider": settings.VLM_PROVIDER,
         "model": settings.VLM_MODEL,
         "fallback": settings.VLM_FALLBACK_PROVIDER or None,
     }
+    if settings.VLM_PROVIDER == "ollama":
+        try:
+            async with httpx.AsyncClient(timeout=3) as c:
+                loaded = [m["name"] for m in (await c.get(f"{settings.OLLAMA_BASE_URL}/api/ps")).json()["models"]]
+            info["model_loaded"] = settings.VLM_MODEL in loaded
+            if not info["model_loaded"]:
+                info["status"] = "degraded"
+        except Exception:
+            info.update(status="down", model_loaded=False)
+    return info
 
 
 @app.post("/v1/analyze", response_model=AnalysisResult)
 async def analyze(file: UploadFile = File(...), kind: str = Form("image")):
-    """kind: image | video"""
+    """kind: image | video | live  (live: GPU meşgulse beklemeden 503 döner)"""
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail="Boş dosya.")
     if kind == "video" or (file.content_type or "").startswith("video/"):
-        return await _run("analyze_video", data, file.content_type or "video/mp4")
+        async with _gpu_lock:
+            return await _run("analyze_video", data, file.content_type or "video/mp4")
     try:
         img = await asyncio.to_thread(process_image_sync, data, settings.MAX_IMAGE_SIZE, settings.JPEG_QUALITY)
     except ValueError:
         raise HTTPException(status_code=415, detail="Desteklenmeyen görüntü formatı.")
-    return await _run("analyze_images", [img])
+    if kind == "live":
+        try:
+            await asyncio.wait_for(_gpu_lock.acquire(), timeout=LIVE_QUEUE_WAIT_S)
+        except asyncio.TimeoutError:
+            raise HTTPException(status_code=503, detail="Model meşgul, kare atlandı.")
+    else:
+        await _gpu_lock.acquire()
+    try:
+        return await _run("analyze_images", [img])
+    finally:
+        _gpu_lock.release()
