@@ -55,6 +55,23 @@
           "enableBackgroundPlayback": false
         }
       ]
-    ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-channel-name": "preview"
+      },
+      "url": "https://u.expo.dev/6d7b9199-3a2a-43dc-a80e-5023af322ff9"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "6d7b9199-3a2a-43dc-a80e-5023af322ff9"
+      }
+    },
+    "owner": "enesaydinn"
   }
 }

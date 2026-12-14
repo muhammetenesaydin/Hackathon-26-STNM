@@ -17,6 +17,7 @@ from google.genai import types
 from .config import settings
 from .image_utils import process_image_sync
 from .providers.mock import MockProvider
+from .providers.registry import build_provider
 from .schema import Direction, Hazard, HazardType, Severity
 
 _SEV_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
@@ -109,18 +110,29 @@ def _max_severity(hazards: List[dict]) -> str:
     return max((h["severity"] for h in hazards), key=lambda s: _SEV_ORDER.get(s, 0))
 
 
-async def _run_mock_live(ws: WebSocket) -> None:
-    """Offline / mock modda Live WebSocket protokolünü simüle eder."""
-    provider = MockProvider("mock-live")
-    await ws.send_json({"type": "ready", "provider": "mock", "model": "mock-live"})
+async def _run_snapshot_live(ws: WebSocket, provider, model_label: str) -> None:
+    """Live WebSocket protokolünü kare kare analizle sürdürür.
+
+    Gemini Live kullanılamadığında gelen her kare, tek fotoğraf analizinin
+    kullandığı sağlayıcıya gönderilir. Mock yalnızca VLM_PROVIDER=mock iken kullanılır.
+    """
+    await ws.send_json({"type": "ready", "provider": provider.name, "model": model_label})
     try:
         while True:
             msg = await ws.receive_json()
             if msg.get("type") != "frame":
                 continue
             t0 = time.perf_counter()
-            raw = base64.b64decode(msg.get("data", ""))
-            res = await provider.analyze_images([raw])
+            try:
+                raw = base64.b64decode(msg.get("data", ""))
+                img = await asyncio.to_thread(process_image_sync, raw, settings.MAX_IMAGE_SIZE, settings.JPEG_QUALITY)
+                res = await provider.analyze_images([img])
+            except WebSocketDisconnect:
+                raise
+            except Exception as e:  # tek karedeki hata oturumu kapatmasın
+                log.warning("Canlı kare analizi başarısız (%s): %s", provider.name, e)
+                await ws.send_json({"type": "error", "detail": "Bu kare analiz edilemedi, tekrar deneniyor."})
+                continue
             res.latency_ms = int((time.perf_counter() - t0) * 1000)
             await ws.send_json({"type": "analysis", "analysis": res.model_dump()})
     except WebSocketDisconnect:
@@ -132,8 +144,12 @@ async def handle_live_websocket(ws: WebSocket) -> None:
     global _live_key_idx
     await ws.accept()
 
-    if settings.VLM_PROVIDER == "mock" or not settings.GEMINI_API_KEYS:
-        await _run_mock_live(ws)
+    if settings.VLM_PROVIDER == "mock":
+        await _run_snapshot_live(ws, MockProvider("mock-live"), "mock-live")
+        return
+    if not settings.GEMINI_API_KEYS:
+        await ws.send_json({"type": "error", "detail": "Sunucuda Gemini API anahtarı tanımlı değil."})
+        await ws.close()
         return
 
     keys = settings.GEMINI_API_KEYS
@@ -287,9 +303,12 @@ async def handle_live_websocket(ws: WebSocket) -> None:
                 log.warning("Gemini Live (%s) anahtar #%d/%d başarısız: %s", model, key_idx + 1, len(keys), e)
 
     log.error("Gemini Live tüm anahtarlarda başarısız: %s", last_err)
-    if settings.VLM_FALLBACK_PROVIDER == "mock":
-        await ws.send_json({"type": "warning", "detail": f"Gemini Live bağlantısı kurulamadı, demo moda geçildi: {last_err}"})
-        await _run_mock_live(ws)
-    else:
-        await ws.send_json({"type": "error", "detail": f"Gemini Live başarısız: {last_err}"})
+    # Sahte veriye düşmek yerine gerçek modelle kare kare analize geç
+    try:
+        provider = build_provider(settings.VLM_PROVIDER)
+    except Exception as e:
+        await ws.send_json({"type": "error", "detail": f"Canlı analiz başlatılamadı: {e}"})
         await ws.close()
+        return
+    await ws.send_json({"type": "warning", "detail": "Canlı mod: her kare ayrı ayrı analiz ediliyor."})
+    await _run_snapshot_live(ws, provider, settings.VLM_MODEL)

@@ -57,7 +57,7 @@ class Settings:
     OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "http://localhost:11434/v1")
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     # Ana sağlayıcı hata verirse kullanılacak yedek (boş = yedek yok)
-    VLM_FALLBACK_PROVIDER = os.getenv("VLM_FALLBACK_PROVIDER", "mock")
+    VLM_FALLBACK_PROVIDER = os.getenv("VLM_FALLBACK_PROVIDER", "")
     MAX_IMAGE_SIZE = (448, 448)
     JPEG_QUALITY = 55
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")

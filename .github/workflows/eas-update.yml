@@ -1,0 +1,53 @@
+# main'e mobil uygulama degisikligi gelince EAS Update yayinlar.
+# Telefonlardaki "preview" kanalli APK'lar guncellemeyi bir sonraki acilista indirir.
+# Gerekli: repo Actions secret'i EXPO_TOKEN ve EAS "preview" ortaminda EXPO_PUBLIC_API_URL.
+name: EAS Update (preview)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - "!mobile/**/*.md"
+  workflow_dispatch:
+
+concurrency:
+  group: eas-update-preview
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: EXPO_TOKEN kontrolu
+        working-directory: .
+        run: |
+          if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
+            echo "EXPO_TOKEN secret'i tanimli degil: https://expo.dev/settings/access-tokens"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - name: Guncellemeyi yayinla
+        env:
+          UPDATE_MESSAGE: ${{ github.event.head_commit.message || 'manuel calistirma' }}
+        run: eas update --channel preview --environment preview --non-interactive --message "$UPDATE_MESSAGE"
