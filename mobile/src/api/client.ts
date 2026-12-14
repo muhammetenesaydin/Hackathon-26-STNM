@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import { Platform } from "react-native";
 import { API_URL } from "../config";
 import type { Analysis, Line, Progress, Risk, SosCall } from "./types";
@@ -20,8 +21,11 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 1500
     }
     return res.json();
   } catch (e: any) {
-    if (e?.name === "AbortError") throw new ApiError("Sunucu zamanında yanıt vermedi", 0);
-    throw e;
+    if (e?.name === "AbortError") throw new ApiError(`Sunucu zamanında yanıt vermedi (${API_URL})`, 0);
+    if (e instanceof ApiError) throw e;
+    // Ağ hatası: hangi adrese ulaşılamadığını göster ki sorun hemen anlaşılsın
+    console.warn(`[YolGozu] ${path} başarısız (${API_URL}):`, e?.message ?? e);
+    throw new ApiError(`Sunucuya ulaşılamıyor: ${API_URL} (${e?.message ?? e})`, 0);
   } finally {
     clearTimeout(timer);
   }
@@ -33,13 +37,20 @@ const json = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-/** Dosyayı FormData'ya platforma uygun biçimde ekler (web: Blob, native: {uri,name,type}). */
+/**
+ * Dosyayı FormData'ya platforma uygun biçimde ekler.
+ * - web: Blob
+ * - native: Expo 58'in fetch'i eski {uri,name,type} nesnesini desteklemiyor
+ *   ("Unsupported FormDataPart implementation"). Dosya expo-file-system ile okunup
+ *   {name, type, bytes()} olarak eklenir; Expo bunu çok parçalı gövdeye kendisi çevirir.
+ */
 async function appendFile(form: FormData, uri: string, mime: string, name: string) {
   if (Platform.OS === "web") {
     const blob = await (await fetch(uri)).blob();
     form.append("file", blob, name);
   } else {
-    form.append("file", { uri, name, type: mime } as any);
+    const file = new File(uri);
+    form.append("file", { name, type: mime, bytes: () => file.bytes() } as any);
   }
 }
 

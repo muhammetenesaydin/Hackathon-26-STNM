@@ -81,7 +81,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           say(`Ortak harita uyarısı: ${spokenDistance(fresh.distance_m ?? 0)} yakınınızda ${who} ${fresh.label.toLowerCase()} var.`, fresh.severity);
           vibrate(fresh.severity);
         }
-      } catch {
+      } catch (e: any) {
+        console.warn("[YolGozu] heartbeat:", e?.message ?? e);
         setOnline(false);
       }
     };
