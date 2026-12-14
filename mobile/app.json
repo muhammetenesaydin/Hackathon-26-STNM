@@ -11,7 +11,8 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Çevrenizdeki engelleri analiz etmek için kamera kullanılır.",
         "NSLocationWhenInUseUsageDescription": "Riskleri haritaya eklemek, SOS konumu ve durak bildirimleri için konum kullanılır."
-      }
+      },
+      "bundleIdentifier": "com.muhammetenesaydin.yolgozu"
     },
     "android": {
       "adaptiveIcon": {
@@ -26,7 +27,8 @@
         "ACCESS_COARSE_LOCATION",
         "VIBRATE"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.muhammetenesaydin.yolgozu"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -35,7 +37,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Çevrenizdeki engelleri analiz etmek için kamera kullanılır."
+          "cameraPermission": "Çevrenizdeki engelleri analiz etmek için kamera kullanılır.",
+          "recordAudioAndroid": false
         }
       ],
       [
@@ -44,7 +47,14 @@
           "locationWhenInUsePermission": "Riskleri haritaya eklemek, SOS konumu ve durak bildirimleri için konum kullanılır."
         }
       ],
-      "expo-audio"
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
     ]
   }
 }
