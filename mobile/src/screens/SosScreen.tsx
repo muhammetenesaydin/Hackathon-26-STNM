@@ -42,16 +42,20 @@ export default function SosScreen() {
   const [count, setCount] = useState<number | null>(null);
   const [call, setCall] = useState<SosCall | null>(null);
   const lastStatus = useRef<string | null>(null);
+  // Geri sayım bittiğinde en güncel send çağrılsın diye (konum, profil değişebilir)
+  const sendRef = useRef<() => void>(() => {});
   const t = useTheme();
 
-  // Yanlışlıkla basmaya karşı 3 sn geri sayım; tekrar basınca iptal
+  // Yanlışlıkla basmaya karşı 3 sn geri sayım; tekrar basınca iptal (cleanup zamanlayıcıyı siler)
   useEffect(() => {
     if (count === null) return;
-    if (count === 0) { setCount(null); send(); return; }
     say(String(count), "high", { dedupeMs: 0 });
     vibrate("medium");
-    const t = setTimeout(() => setCount((c) => (c === null ? null : c - 1)), 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => {
+      if (count <= 1) { setCount(null); sendRef.current(); }
+      else setCount(count - 1);
+    }, 1000);
+    return () => clearTimeout(timer);
   }, [count]);
 
   async function send() {
@@ -78,6 +82,8 @@ export default function SosScreen() {
     }
   }
 
+  useEffect(() => { sendRef.current = send; });
+
   // Çağrı durumunu takip et ve değişince sesli bildir
   useEffect(() => {
     if (!call || call.status === "resolved") return;
@@ -93,7 +99,7 @@ export default function SosScreen() {
       }
     }, 3000);
     return () => clearInterval(t);
-  }, [call?.id, call?.status]);
+  }, [call, setMode]);
 
   if (!profile) return null;
 
