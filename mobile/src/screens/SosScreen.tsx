@@ -1,41 +1,51 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 import { api } from "../api/client";
 import type { SosCall } from "../api/types";
-import { BigButton, Card, colors, styles } from "../components/ui";
-import { vibrate } from "../services/haptics";
-import { say } from "../services/speech";
+import { Button, Notice, ScreenTitle, Section, Txt, useTheme } from "../components/ui";
+import { haptic } from "../services/haptics";
+import { announce, MSG } from "../services/speech";
 import { useApp } from "../state/AppContext";
+import { space } from "../theme/tokens";
 
-const COUNTDOWN = 3;
+const SOURCE_TR = { gps: "GPS", simulation: "simülasyon", demo: "demo konum" } as const;
+type Step = "start" | "confirm" | "sending" | "sent" | "failed";
 
-export default function SosScreen() {
-  const { profile, updateProfile, pos, setMode } = useApp();
-  const [count, setCount] = useState<number | null>(null);
+/**
+ * Acil yardım. Akış: SOS (üst çubuk) → "Yardım çağır" → "Evet, yardım çağır" → gönderildi.
+ * Geri sayım kullanılmaz: ekran okuyucuyla geri sayım duyuruları çakışır ve süre baskısı yaratır.
+ * Yanlışlıkla gönderimi açık onay adımı önler; acil durumda toplam iki dokunuştur.
+ */
+export default function SosScreen({ visible, onClose, onActiveChange }: {
+  visible: boolean; onClose: () => void; onActiveChange: (active: boolean) => void;
+}) {
+  const { profile, pos, source, setMode } = useApp();
+  const { p } = useTheme();
+  const [step, setStep] = useState<Step>("start");
   const [call, setCall] = useState<SosCall | null>(null);
+  const [error, setError] = useState("");
   const lastStatus = useRef<string | null>(null);
 
-  // Yanlışlıkla basmaya karşı 3 sn geri sayım; tekrar basınca iptal
   useEffect(() => {
-    if (count === null) return;
-    if (count === 0) { setCount(null); send(); return; }
-    say(String(count), "high", { dedupeMs: 0 });
-    vibrate("medium");
-    const t = setTimeout(() => setCount((c) => (c === null ? null : c - 1)), 1000);
-    return () => clearTimeout(t);
-  }, [count]);
+    onActiveChange(!!call && call.status !== "resolved");
+  }, [call?.status]);
 
   async function send() {
     if (!profile) return;
+    setStep("sending");
     try {
       const c = await api.sos({ user_id: profile.id, name: profile.name || undefined, lat: pos.lat, lng: pos.lng, note: "Acil yardım istiyorum" });
       setCall(c);
       setMode("sos");
       lastStatus.current = c.status;
-      vibrate("sos");
-      say("Yardım çağrınız gönderildi. Konumunuz iletildi. Yerinizde kalın.", "critical", { dedupeMs: 0 });
-    } catch {
-      say("Çağrı gönderilemedi. İnternet bağlantınızı kontrol edin ya da 112'yi arayın.", "critical", { dedupeMs: 0 });
+      setStep("sent");
+      haptic("sos");
+      announce(MSG.sosSent, { kind: "hazard", severity: "critical", dedupeMs: 0 });
+    } catch (e: any) {
+      setError(e.message || "Bağlantı hatası");
+      setStep("failed");
+      haptic("error");
+      announce(MSG.sosFailed, { kind: "hazard", severity: "critical", dedupeMs: 0 });
     }
   }
 
@@ -48,48 +58,96 @@ export default function SosScreen() {
       setCall(c);
       if (c.status !== lastStatus.current) {
         lastStatus.current = c.status;
-        if (c.status === "in_progress") say(`Çağrınız alındı. ${c.handled_by ?? "Yetkili"} ilgileniyor.`, "high", { dedupeMs: 0 });
-        if (c.status === "resolved") { say("Çağrınız çözüldü olarak işaretlendi.", "medium", { dedupeMs: 0 }); setMode("idle"); }
-        vibrate("stop");
+        if (c.status === "in_progress") announce(`Çağrınız alındı. ${c.handled_by ?? "Yetkili"} ilgileniyor.`, { kind: "hazard", severity: "high", dedupeMs: 0 });
+        if (c.status === "resolved") {
+          announce("Çağrınız çözüldü olarak işaretlendi.", { kind: "feedback" });
+          setMode("idle");
+        }
+        haptic("arrive");
       }
     }, 3000);
     return () => clearInterval(t);
   }, [call?.id, call?.status]);
 
-  if (!profile) return null;
+  const call112 = () => {
+    haptic("tap");
+    Linking.openURL("tel:112").catch(() => announce("Arama başlatılamadı. Telefonunuzdan 112'yi arayın.", { kind: "feedback" }));
+  };
+
+  const location = `Konumunuz: ${SOURCE_TR[source]}, ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}.`;
+  const statusLine = call
+    ? `Durum: ${call.status_tr}.${call.handled_by && call.status !== "pending" ? ` İlgilenen: ${call.handled_by}.` : ""}`
+    : "";
+
+  if (!visible) return null;
+
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
-      <Text style={styles.h1} accessibilityRole="header">Acil Yardım</Text>
-      <BigButton
-        color={count !== null ? "#7f1d1d" : "#dc2626"}
-        style={{ minHeight: 200, borderRadius: 100 }}
-        label={count !== null ? `${count} — iptal için dokun` : "SOS"}
-        hint={count !== null ? undefined : "Dokunun: 3 saniye sonra yardım çağrısı gider"}
-        onPress={() => setCount((c) => (c === null ? COUNTDOWN : null))}
-      />
-      {call ? (
-        <Card>
-          <Text style={styles.muted}>Çağrı durumu</Text>
-          <Text style={[styles.text, { fontSize: 22, fontWeight: "800", color: call.status === "resolved" ? colors.ok : "#fbbf24" }]} accessibilityLiveRegion="assertive">
-            {call.status_tr}
-          </Text>
-          {call.handled_by && call.status !== "pending" ? <Text style={styles.text}>İlgilenen: {call.handled_by}</Text> : null}
-        </Card>
+    <ScrollView contentContainerStyle={{ padding: space.md, gap: space.md, backgroundColor: p.bg, flexGrow: 1 }}>
+      {step === "start" ? (
+        <>
+          <ScreenTitle focusKey="start">Acil yardım</ScreenTitle>
+          <Txt>Çağrı gönderildiğinde konumunuz ve profilinizdeki adınız yetkililere iletilir.</Txt>
+          <Txt accessibilityLabel={location} color={p.muted}>{location}</Txt>
+          <Button
+            variant="danger"
+            size="primary"
+            label="Yardım çağır"
+            hint="Onay ister. Onaydan sonra çağrı gönderilir."
+            onPress={() => { haptic("tap"); setStep("confirm"); }}
+          />
+          <Button label="112'yi ara" detail="Telefon araması başlatır" onPress={call112} />
+          <Button variant="quiet" label="Kapat" a11yLabel="Kapat, acil yardım ekranından çık" onPress={onClose} />
+        </>
       ) : null}
 
-      <Card>
-        <Text style={[styles.text, { fontWeight: "700" }]}>Profil (SOS ile paylaşılır)</Text>
-        <TextInput placeholder="Adınız" placeholderTextColor={colors.muted} style={input} value={profile.name} onChangeText={(name) => updateProfile({ name })} accessibilityLabel="Adınız" />
-        <TextInput placeholder="Telefon" placeholderTextColor={colors.muted} style={input} value={profile.phone} keyboardType="phone-pad" onChangeText={(phone) => updateProfile({ phone })} accessibilityLabel="Telefon numaranız" />
-        <TextInput placeholder="Acil durumda aranacak kişi" placeholderTextColor={colors.muted} style={input} value={profile.emergencyContact} onChangeText={(emergencyContact) => updateProfile({ emergencyContact })} accessibilityLabel="Acil durum kişisi" />
-        <View style={[styles.row, { justifyContent: "space-between" }]}>
-          <Text style={[styles.text, { flex: 1 }]}>Tespit ettiğim riskler ortak haritada paylaşılsın</Text>
-          <Switch value={profile.shareRisks} onValueChange={(shareRisks) => updateProfile({ shareRisks })} accessibilityLabel="Ortak haritada paylaşım" />
-        </View>
-        <Text style={styles.muted}>Fotoğraflar sunucuda saklanmaz; yalnızca risk türü, seviyesi ve konumu paylaşılır.</Text>
-      </Card>
+      {step === "confirm" ? (
+        <>
+          <ScreenTitle focusKey="confirm">Yardım çağrısı gönderilsin mi?</ScreenTitle>
+          <Txt>Konumunuz yetkililere iletilecek.</Txt>
+          <Button variant="danger" size="primary" label="Evet, yardım çağır" onPress={send} />
+          <Button
+            size="primary"
+            label="Vazgeç"
+            a11yLabel="Vazgeç, çağrı gönderme"
+            onPress={() => { setStep("start"); announce(MSG.sosCancelled, { kind: "feedback" }); }}
+          />
+        </>
+      ) : null}
+
+      {step === "sending" ? (
+        <>
+          <ScreenTitle focusKey="sending">Çağrı gönderiliyor…</ScreenTitle>
+          <Txt>Lütfen bekleyin.</Txt>
+        </>
+      ) : null}
+
+      {step === "failed" ? (
+        <>
+          <ScreenTitle focusKey="failed">Çağrı gönderilemedi</ScreenTitle>
+          <Notice tone="error">{`İnternet bağlantınızı kontrol edin ya da 112'yi arayın. (${error})`}</Notice>
+          <Button variant="danger" size="primary" label="Tekrar dene" onPress={send} />
+          <Button size="primary" label="112'yi ara" onPress={call112} />
+        </>
+      ) : null}
+
+      {step === "sent" && call ? (
+        <>
+          <ScreenTitle focusKey="sent">{call.status === "resolved" ? "Çağrı çözüldü" : "Yardım çağrınız gönderildi"}</ScreenTitle>
+          <View accessible accessibilityLabel={`${statusLine} ${location}`} style={{ gap: space.xs }}>
+            <Txt variant="title" color={call.status === "resolved" ? p.ok : p.sev.medium}>{statusLine}</Txt>
+            <Txt color={p.muted}>{location}</Txt>
+          </View>
+          {call.status !== "resolved" ? <Txt>Yerinizde kalın. Durum değişince sesli bildirilecek.</Txt> : null}
+          <Button label="Durumu sesli oku" onPress={() => announce(statusLine, { kind: "feedback" })} />
+          <Button label="112'yi ara" onPress={call112} />
+          <Section>
+            {call.status === "resolved" ? (
+              <Button label="Yeni çağrı ekranına dön" onPress={() => { setCall(null); setStep("start"); }} />
+            ) : null}
+            <Button variant="quiet" label="Kapat" a11yLabel="Kapat. Çağrı arka planda takip edilir." onPress={onClose} />
+          </Section>
+        </>
+      ) : null}
     </ScrollView>
   );
 }
-
-const input = { backgroundColor: "#0b1220", color: colors.text, borderRadius: 10, padding: 12, fontSize: 16, borderWidth: 1, borderColor: colors.line } as const;

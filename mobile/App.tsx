@@ -1,71 +1,141 @@
 import { StatusBar } from "expo-status-bar";
-import React, { useState } from "react";
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
-import { colors } from "./src/components/ui";
+import React, { useEffect, useRef, useState } from "react";
+import { Platform, Pressable, SafeAreaView, StatusBar as RNStatusBar, View } from "react-native";
+import { Txt, useTheme } from "./src/components/ui";
+import { API_URL } from "./src/config";
 import MapScreen from "./src/screens/MapScreen";
+import SettingsScreen from "./src/screens/SettingsScreen";
 import SosScreen from "./src/screens/SosScreen";
 import TransitScreen from "./src/screens/TransitScreen";
 import VisionScreen from "./src/screens/VisionScreen";
+import { haptic } from "./src/services/haptics";
+import { announce, MSG } from "./src/services/speech";
 import { AppProvider, useApp } from "./src/state/AppContext";
+import { SettingsProvider, useSettings } from "./src/state/SettingsContext";
+import { space, touch } from "./src/theme/tokens";
 
+/**
+ * Bilgi mimarisi:
+ *  - Çevre (ana ekran): analiz et, canlı takip, galeriden seç, son sonuç
+ *  - Harita: yakındaki riskler (liste varsayılan) + görsel harita
+ *  - Ulaşım: hat → inilecek durak → takip
+ *  - Ayarlar: ses, titreşim, görünüm, kamera, profil
+ *  - SOS: her ekranın üst çubuğunda; tek dokunuşla açılır, açık onayla gönderilir
+ */
 const TABS = [
-  { key: "vision", label: "Çevre", icon: "👁", Screen: VisionScreen },
-  { key: "map", label: "Harita", icon: "🗺", Screen: MapScreen },
-  { key: "transit", label: "Otobüs", icon: "🚌", Screen: TransitScreen },
-  { key: "sos", label: "SOS", icon: "🆘", Screen: SosScreen },
+  { key: "vision", label: "Çevre", hint: "Çevre analizi ve canlı takip", Screen: VisionScreen },
+  { key: "map", label: "Harita", hint: "Yakındaki riskler", Screen: MapScreen },
+  { key: "transit", label: "Ulaşım", hint: "Otobüs hattı ve durak takibi", Screen: TransitScreen },
+  { key: "settings", label: "Ayarlar", hint: "Ses, titreşim, görünüm ve profil", Screen: SettingsScreen },
 ] as const;
+type TabKey = (typeof TABS)[number]["key"];
+
+const SOURCE_TR = { gps: "GPS", simulation: "simülasyon", demo: "demo konum" } as const;
 
 function Shell() {
-  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("vision");
+  const [tab, setTab] = useState<TabKey>("vision");
+  const [sosOpen, setSosOpen] = useState(false);
+  const [sosActive, setSosActive] = useState(false);
   const { online, source } = useApp();
+  const { p, fs } = useTheme();
   const Active = TABS.find((t) => t.key === tab)!.Screen;
+
+  // Bağlantı değişimini bir kez duyur (her heartbeat'te değil)
+  const prevOnline = useRef(online);
+  useEffect(() => {
+    if (prevOnline.current === online) return;
+    prevOnline.current = online;
+    announce(online ? MSG.serverBack : MSG.serverLost, { kind: "info", severity: online ? "low" : "medium" });
+    if (!online) haptic("error");
+  }, [online]);
+
+  const statusText = `${online ? "Bağlı" : "Bağlantı yok"} · ${SOURCE_TR[source]}`;
+  const statusA11y = online
+    ? `Sunucu bağlı. Konum kaynağı ${SOURCE_TR[source]}.`
+    : `Sunucuya ulaşılamıyor, adres ${API_URL}. Konum kaynağı ${SOURCE_TR[source]}.`;
+
   return (
-    <SafeAreaView style={s.root}>
-      <StatusBar style="light" />
-      <View style={s.top}>
-        <Text style={s.brand}>YolGözü</Text>
-        <Text style={[s.badge, { color: online ? "#86efac" : "#fca5a5" }]}>
-          {online ? "● Bağlı" : "● Sunucuya ulaşılamıyor"} · {source === "gps" ? "GPS" : source === "simulation" ? "Simülasyon" : "Demo konum"}
-        </Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: p.bg, paddingTop: Platform.OS === "android" ? RNStatusBar.currentHeight : 0 }}>
+      <StatusBar style={p.dark ? "light" : "dark"} />
+
+      {/* Üst çubuk: durum + her ekrandan erişilebilen SOS */}
+      <View
+        style={{
+          flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm,
+          borderBottomWidth: 1, borderBottomColor: p.border,
+        }}
+      >
+        <View accessible accessibilityLabel={statusA11y} style={{ flex: 1 }}>
+          <Txt variant="label">YolGözü</Txt>
+          <Txt variant="small" color={online ? p.muted : p.error} numberOfLines={2}>
+            {online ? "" : "⚠ "}{statusText}
+          </Txt>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={sosOpen ? "Acil yardım ekranını kapat" : sosActive ? "SOS. Yardım çağrısı aktif" : "SOS acil yardım"}
+          accessibilityHint={sosOpen ? undefined : "Acil yardım ekranını açar. Çağrı onayınızdan sonra gönderilir."}
+          accessibilityState={{ expanded: sosOpen }}
+          aria-expanded={sosOpen}
+          onPress={() => { haptic("tap"); setSosOpen((v) => !v); }}
+          hitSlop={8}
+          style={({ pressed }) => ({
+            minHeight: touch.comfortable, minWidth: 96, paddingHorizontal: space.md, borderRadius: 8,
+            backgroundColor: p.dangerBg, alignItems: "center", justifyContent: "center",
+            borderWidth: pressed || sosOpen ? 3 : 0, borderColor: p.focus,
+          })}
+        >
+          <Txt variant="label" color={p.dangerText} style={{ fontSize: fs(20) }}>
+            {sosOpen ? "Kapat" : sosActive ? "SOS ●" : "SOS"}
+          </Txt>
+        </Pressable>
       </View>
+
+      {/* İçerik. SOS ekranı açık çağrı durumunu korumak için hep bağlı kalır; kapalıyken erişilebilirlik ağacından çıkar. */}
       <View style={{ flex: 1 }}>
-        <Active />
+        <View style={{ flex: 1, display: sosOpen ? "flex" : "none" }}>
+          <SosScreen visible={sosOpen} onClose={() => setSosOpen(false)} onActiveChange={setSosActive} />
+        </View>
+        {!sosOpen ? <Active /> : null}
       </View>
-      <View style={s.tabs} accessibilityRole="tablist">
-        {TABS.map((t) => (
-          <Pressable
-            key={t.key}
-            accessibilityRole="tab"
-            accessibilityLabel={t.label}
-            accessibilityState={{ selected: tab === t.key }}
-            onPress={() => setTab(t.key)}
-            style={[s.tab, tab === t.key && s.tabOn, t.key === "sos" && { backgroundColor: tab === "sos" ? "#dc2626" : "#3b0d0d" }]}
-          >
-            <Text style={s.tabIcon}>{t.icon}</Text>
-            <Text style={s.tabText}>{t.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+
+      {/* Sekmeler: yalnızca metin, en az 56 dp, seçili sekme kalın kenar + kalın yazı ile */}
+      {!sosOpen ? (
+        <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: p.border }}>
+          {TABS.map((t, i) => {
+            const on = tab === t.key;
+            return (
+              <Pressable
+                key={t.key}
+                accessibilityRole="tab"
+                accessibilityLabel={t.label}
+                accessibilityHint={`${t.hint}. ${TABS.length} sekmeden ${i + 1}.`}
+                accessibilityState={{ selected: on }}
+                aria-selected={on}
+                onPress={() => { if (!on) { haptic("tap"); setTab(t.key); } }}
+                style={{
+                  flex: 1, minHeight: touch.comfortable + 8, alignItems: "center", justifyContent: "center",
+                  borderTopWidth: 4, borderTopColor: on ? p.focus : "transparent", paddingHorizontal: 2,
+                }}
+              >
+                <Txt variant="small" weight={on ? "800" : "400"} color={on ? p.text : p.muted} numberOfLines={1} adjustsFontSizeToFit>
+                  {t.label}
+                </Txt>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
 
 export default function App() {
   return (
-    <AppProvider>
-      <Shell />
-    </AppProvider>
+    <SettingsProvider>
+      <AppProvider>
+        <Shell />
+      </AppProvider>
+    </SettingsProvider>
   );
 }
-
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 12 },
-  brand: { color: colors.text, fontSize: 18, fontWeight: "900", letterSpacing: 0.5 },
-  badge: { fontSize: 12 },
-  tabs: { flexDirection: "row", gap: 6, padding: 8, borderTopWidth: 1, borderTopColor: colors.line },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 14, backgroundColor: colors.card },
-  tabOn: { backgroundColor: colors.brand },
-  tabIcon: { fontSize: 22 },
-  tabText: { color: colors.text, fontWeight: "700", fontSize: 14 },
-});
