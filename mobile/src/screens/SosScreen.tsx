@@ -1,3 +1,4 @@
+import * as Location from "expo-location";
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { api } from "../api/client";
@@ -7,12 +8,37 @@ import { useTheme } from "../theme/ThemeContext";
 import { SPACE } from "../theme/tokens";
 import { vibrate } from "../services/haptics";
 import { say } from "../services/speech";
-import { useApp } from "../state/AppContext";
+import { useApp, type Pos, type PositionSource } from "../state/AppContext";
 
 const COUNTDOWN = 3;
+const FIX_TIMEOUT_MS = 8000;
+const LAST_KNOWN_MAX_AGE_MS = 10 * 60 * 1000;
+
+/**
+ * SOS için gerçek konum: GPS yoksa demo konum ASLA gönderilmez.
+ * Önce taze bir konum denenir, olmazsa son 10 dakikadaki bilinen konum kullanılır.
+ * Simülasyon kullanıcının bilerek seçtiği konumdur, olduğu gibi gönderilir.
+ */
+async function resolveSosPosition(pos: Pos, source: PositionSource): Promise<Pos | null> {
+  if (source !== "demo") return pos;
+  try {
+    const perm = await Location.getForegroundPermissionsAsync();
+    if (perm.status !== "granted") return null;
+    const fresh = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      new Promise<null>((r) => setTimeout(() => r(null), FIX_TIMEOUT_MS)),
+    ]);
+    if (fresh) return { lat: fresh.coords.latitude, lng: fresh.coords.longitude, accuracy: fresh.coords.accuracy, timestamp: fresh.timestamp };
+    const last = await Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS });
+    if (last) return { lat: last.coords.latitude, lng: last.coords.longitude, accuracy: last.coords.accuracy, timestamp: last.timestamp };
+  } catch {
+    // konum alınamadı
+  }
+  return null;
+}
 
 export default function SosScreen() {
-  const { profile, updateProfile, pos, setMode } = useApp();
+  const { profile, updateProfile, pos, source, setMode } = useApp();
   const [count, setCount] = useState<number | null>(null);
   const [call, setCall] = useState<SosCall | null>(null);
   const lastStatus = useRef<string | null>(null);
@@ -31,12 +57,22 @@ export default function SosScreen() {
   async function send() {
     if (!profile) return;
     try {
-      const c = await api.sos({ user_id: profile.id, name: profile.name || undefined, lat: pos.lat, lng: pos.lng, note: "Acil yardım istiyorum" });
+      const real = await resolveSosPosition(pos, source);
+      // Gerçek konum yoksa çağrı yine gider, ama panel noktanın gerçek konum olmadığını açıkça görür
+      const at = real ?? pos;
+      const note = real ? "Acil yardım istiyorum" : "Acil yardım istiyorum. KONUM ALINAMADI: haritadaki nokta kullanıcının gerçek konumu değildir.";
+      const c = await api.sos({ user_id: profile.id, name: profile.name || undefined, lat: at.lat, lng: at.lng, note });
       setCall(c);
       setMode("sos");
       lastStatus.current = c.status;
       vibrate("sos");
-      say("Yardım çağrınız gönderildi. Konumunuz iletildi. Yerinizde kalın.", "critical", { dedupeMs: 0 });
+      say(
+        real
+          ? "Yardım çağrınız gönderildi. Konumunuz iletildi. Yerinizde kalın."
+          : "Yardım çağrınız gönderildi, ancak konumunuz alınamadı. Yetkiliye bulunduğunuz yeri söyleyin ya da 112'yi arayın.",
+        "critical",
+        { dedupeMs: 0 },
+      );
     } catch {
       say("Çağrı gönderilemedi. İnternet bağlantınızı kontrol edin ya da 112'yi arayın.", "critical", { dedupeMs: 0 });
     }

@@ -16,6 +16,11 @@ let audioModePromise: Promise<void> | null = null;
 let currentPlayer: AudioPlayer | null = null;
 let currentWebAudio: HTMLAudioElement | null = null;
 const lastSaid = new Map<string, number>();
+/**
+ * Her durdurmada artar. Ses hazırlanırken (ses modu, MP3 indirme) "Sesi durdur" denirse
+ * hazırlanan ses eski kuşaktan kalır ve çalınmaz.
+ */
+let generation = 0;
 
 function ensureAudioMode(): Promise<void> {
   if (Platform.OS === "web") return Promise.resolve();
@@ -26,6 +31,7 @@ function ensureAudioMode(): Promise<void> {
 }
 
 function stopCurrentPlayback() {
+  generation++;
   try {
     currentPlayer?.pause();
     currentPlayer?.remove();
@@ -45,7 +51,8 @@ function stopCurrentPlayback() {
   Speech.stop();
 }
 
-function fallbackLocalSpeak(text: string, severity: Severity) {
+function fallbackLocalSpeak(text: string, severity: Severity, gen: number) {
+  if (gen !== generation) return;
   Speech.speak(text, {
     language: "tr-TR",
     rate: severity === "critical" ? 1.1 : 1.0,
@@ -72,6 +79,7 @@ export function say(text: string, severity: Severity = "low", opts: { dedupeMs?:
     else return;
   }
 
+  const gen = generation;
   lastSaid.set(clean, now);
   speakingRank = rank;
   speakingUntil = now + 6000;
@@ -84,24 +92,31 @@ export function say(text: string, severity: Severity = "low", opts: { dedupeMs?:
       const audio = new Audio(url);
       currentWebAudio = audio;
       audio.onended = () => { speakingRank = -1; };
-      audio.onerror = () => fallbackLocalSpeak(clean, severity);
-      audio.play().catch(() => fallbackLocalSpeak(clean, severity));
+      audio.onerror = () => fallbackLocalSpeak(clean, severity, gen);
+      audio.play().catch(() => fallbackLocalSpeak(clean, severity, gen));
     } catch {
-      fallbackLocalSpeak(clean, severity);
+      fallbackLocalSpeak(clean, severity, gen);
     }
     return;
   }
 
   ensureAudioMode().then(() => {
+    if (gen !== generation) return; // hazırlanırken durduruldu
     try {
       const player = createAudioPlayer({ uri: url }, { downloadFirst: true });
       currentPlayer = player;
       let started = false;
 
       player.addListener("playbackStatusUpdate", (status) => {
+        if (gen !== generation) {
+          // Durdurulduktan sonra yüklenen ses asla başlamaz
+          if (currentPlayer === player) currentPlayer = null;
+          try { player.pause(); player.remove(); } catch { /* ignore */ }
+          return;
+        }
         if (status.isLoaded && !started && currentPlayer === player) {
           started = true;
-          try { player.play(); } catch { fallbackLocalSpeak(clean, severity); }
+          try { player.play(); } catch { fallbackLocalSpeak(clean, severity, gen); }
         }
         if (status.didJustFinish) {
           speakingRank = -1;
@@ -115,7 +130,7 @@ export function say(text: string, severity: Severity = "low", opts: { dedupeMs?:
       // Zaten yüklüyse hemen başlat
       try { player.play(); } catch { /* loaded listener başlatacak */ }
     } catch {
-      fallbackLocalSpeak(clean, severity);
+      fallbackLocalSpeak(clean, severity, gen);
     }
   });
 }
