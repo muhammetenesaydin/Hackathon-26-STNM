@@ -184,7 +184,7 @@ async def handle_live_websocket(ws: WebSocket) -> None:
                                 if state["in_flight"] and (now - state["frame_ts"]) < 6.0:
                                     continue
                                 raw = base64.b64decode(msg["data"])
-                                jpg = await asyncio.to_thread(process_image_sync, raw, (448, 448), 55)
+                                jpg = await asyncio.to_thread(process_image_sync, raw, (384, 384), 50)
                                 state["frame_ts"] = now
                                 state["in_flight"] = True
                                 await session.send_client_content(

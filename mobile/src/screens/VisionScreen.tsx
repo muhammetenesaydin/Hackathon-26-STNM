@@ -89,7 +89,12 @@ export default function VisionScreen() {
 
   async function snap(kind: "image" | "live") {
     if (!cam.current) return;
-    const photo = await cam.current.takePictureAsync({ quality: 0.6, shutterSound: false, base64: Platform.OS === "web" });
+    const photo = await cam.current.takePictureAsync({
+      quality: 0.35,
+      shutterSound: false,
+      skipProcessing: true,
+      base64: Platform.OS === "web",
+    });
     if (!photo) return;
     const uri = Platform.OS === "web" && photo.base64 && !photo.uri.startsWith("data:")
       ? `data:image/jpeg;base64,${photo.base64}` : photo.uri;

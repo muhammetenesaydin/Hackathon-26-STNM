@@ -33,15 +33,19 @@ class GeminiProvider(VLMProvider):
             key_idx = (start + offset) % total
             client = self.clients[key_idx]
             try:
+                cfg_kwargs = dict(
+                    response_mime_type="application/json",
+                    temperature=0.1,
+                    max_output_tokens=300,
+                )
+                if "2.5" in self.model:
+                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0, include_thoughts=False)
+                elif "3." in self.model or "3-" in self.model:
+                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="MINIMAL", include_thoughts=False)
                 resp = await client.aio.models.generate_content(
                     model=self.model,
                     contents=contents,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        temperature=0.1,
-                        max_output_tokens=300,
-                        thinking_config=types.ThinkingConfig(thinking_budget=0),
-                    ),
+                    config=types.GenerateContentConfig(**cfg_kwargs),
                 )
                 log.info("Gemini anahtar #%d/%d ile yanıt alındı", key_idx + 1, total)
                 return to_result(parse_model_json(resp.text), self.name, self.model)

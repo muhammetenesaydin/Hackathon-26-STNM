@@ -49,7 +49,7 @@ def _collect_gemini_keys() -> list[str]:
 class Settings:
     # gemini | openai_compat | mock
     VLM_PROVIDER = os.getenv("VLM_PROVIDER", "gemini")
-    VLM_MODEL = os.getenv("VLM_MODEL", "gemini-2.5-flash")
+    VLM_MODEL = os.getenv("VLM_MODEL", "gemini-3.5-flash-lite")
     # Gemini Live API (WebSocket) modeli
     VLM_LIVE_MODEL = os.getenv("VLM_LIVE_MODEL", "gemini-4-live")
     # Birden fazla anahtar GEMINI_API_KEY=k1,k2 veya GEMINI_API_KEY_1..N ile verilebilir (rotasyon)
@@ -58,8 +58,8 @@ class Settings:
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     # Ana sağlayıcı hata verirse kullanılacak yedek (boş = yedek yok)
     VLM_FALLBACK_PROVIDER = os.getenv("VLM_FALLBACK_PROVIDER", "mock")
-    MAX_IMAGE_SIZE = (640, 640)
-    JPEG_QUALITY = 65
+    MAX_IMAGE_SIZE = (448, 448)
+    JPEG_QUALITY = 55
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 

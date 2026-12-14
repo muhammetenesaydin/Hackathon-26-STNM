@@ -1,107 +1,121 @@
-# YolGözü
+# STNM
 
-**Görme engelli bireyler için çevresini anlayan, tehlikeleri sesli bildiren ve tek kişinin tespitini tüm şehrin ortak risk haritasına dönüştüren yapay zekâ destekli şehir asistanı.** (Hackathon'26 Erzincan)
+**Hackathon'26 · Takım 07 · GDG on Campus Erzincan Binali Yıldırım Üniversitesi · 14 Aralık 2026**
+
+---
+
+## Proje
+
+### YolGözü — Yapay Zekâ Destekli Erişilebilir Şehir Asistanı
+
+**YolGözü**, görme engelli ve yaşlı bireylerin şehir içinde bağımsız, güvenli ve konforlu şekilde hareket edebilmesi için geliştirilmiş; **canlı görüntü işleme**, **kitle kaynaklı ortak risk haritası**, **iki yönlü akıllı otobüs asistanı** ve **canlı kurum destek panelini** birleştiren yapay zekâ destekli şehir asistanıdır.
 
 | Değer | Ne yapıyor |
 |---|---|
-| **Bireysel güvenlik** | Kamera görüntüsü / video / canlı akış → sunucudaki VLM → yapılandırılmış risk listesi → öncelikli sesli uyarı + seviyeye göre titreşim |
-| **Kolektif erişilebilirlik** | Tespit edilen kalıcı riskler ortak haritaya düşer, yakın bildirimler birleşir, eskiyenler arşivlenir. Başka bir kullanıcı o noktaya yaklaşınca *"Ortak harita uyarısı: 15 metre yakınınızda 2 bildirimle doğrulanmış yol çalışması var"* diye uyarılır |
-| **Bağımsız hareketlilik** | Otobüs hattı ve ineceği durak seçilir; GPS hat güzergâhıyla karşılaştırılır, yaklaşan duraklar ve iniş anı sesli + titreşimli bildirilir |
-| **Kurum paneli** | Canlı SOS çağrıları (bekliyor → müdahale → çözüldü), aktif kullanıcılar, risk haritası, seviye/durum filtreleri, insan onayı, bildirim geçmişi |
+| **Bireysel güvenlik (Canlı & Anlık)** | Kamera görüntüsü, video veya canlı WebSocket akışı (`gemini-4-live` / `gemini-3.5-flash-lite`) → doğal Türkçe kadın sesi (`Edge-TTS tr-TR-EmelNeural`) ile kısa telsiz uyarıları + seviyeye göre titreşim |
+| **Kolektif erişilebilirlik (Ortak Risk Haritası)** | Yalnızca sonradan/günlük değişebilen **9 dinamik yol riski** (yol çalışması, çukur, buzlanma, kaldırım işgali, su birikintisi, kar yığını, açık rögar, bozuk kılavuz şerit, devrilmiş/sarkan engel) otomatik haritaya işlenir; 30 m içindeki bildirimler birleşir, süresi dolanlar arşivlenir |
+| **Bağımsız hareketlilik (Otobüs Asistanı)** | **Otobüse Bineceğim** (sadece hat numarası girilir; araç kullanıcının konumuna yaklaşırken kademeli ses + güçlü titreşim) ve **Otobüsten İneceğim** (hedef durak yaklaşma ve iniş uyarısı). Haritada **Tel Ali** (kullanıcı/durak) ve **Sarı Otobüs** ikonları canlı takip edilir |
+| **Kurum & belediye paneli** | Canlı SOS çağrıları (bekliyor → müdahale → çözüldü), aktif kullanıcılar, ortak risk haritası, seviye/durum filtreleri, insan onayı ve olay geçmişi |
 
-## Mimari
+---
 
-Ayrıntı ve diyagram: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+## Takım
 
+**Takım 07 — STNM** *(GDG on Campus Erzincan Binali Yıldırım Üniversitesi)*
+
+- Muhammet Enes Aydın
+- Büşra Erdem
+- Talha *(soyad eklenebilir)*
+
+---
+
+## Çalıştırma
+
+**Gereksinimler:** Python 3.10+, Node 20+.
+
+### 1. Kurulum
+
+**Linux / macOS:**
+```bash
+cp .env.example .env          # GEMINI_API_KEY'i doldurun (internetsiz demo için VLM_PROVIDER=mock)
+pip install -r backend/requirements.txt -r vlm_service/requirements.txt
+cd mobile && npm install && cd ..
 ```
-yolgozu/
-├── vlm_service/          Bağımsız VLM servisi (port 8001)
-│   └── app/providers/    gemini · openai_compat (Ollama/vLLM/OpenAI) · mock
-├── backend/              FastAPI API + WebSocket (port 8000)
-│   ├── app/core/         yapılandırma, realtime hub, geo
-│   ├── app/db/           SQLAlchemy modelleri
-│   ├── app/modules/      vision · risks · sos · users · transit · events
-│   └── tests/            pytest
-├── dashboard/            Yönetim paneli + herkese açık ortak harita (backend servis eder)
-├── mobile/               Expo (React Native) — iOS, Android, Web
-│   └── src/              api · services (speech, haptics, geo, identity) · state · screens
-└── docs/                 mimari dokümanı
-```
 
-## Kurulum
-
-Gereksinimler: Python 3.11+, Node 20+.
-
+**Windows (PowerShell):**
 ```powershell
-copy .env.example .env          # GEMINI_API_KEY'i doldurun (internetsiz demo için VLM_PROVIDER=mock)
+copy .env.example .env
 pip install -r backend/requirements.txt -r vlm_service/requirements.txt
 cd mobile; npm install; cd ..
 ```
 
-## Çalıştırma
+### 2. Servisleri Başlatma
 
-Tek komut (üç pencere açar): `.\start.ps1`
+Windows'ta tek komut (3 pencere açar): `.\start.ps1`
 
-Ya da ayrı ayrı, proje kökünden:
+Ayrı ayrı (proje kökünden, 3 terminalde):
 
-```powershell
-python -m uvicorn vlm_service.app.main:app --host 0.0.0.0 --port 8001
-python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
-cd mobile; npx expo start        # telefonda Expo Go ile QR, tarayıcı için "w"
+```bash
+# 1. Terminal — VLM Servisi (Port 8001)
+python3 -m uvicorn vlm_service.app.main:app --host 0.0.0.0 --port 8001
+
+# 2. Terminal — Backend + Dashboard + TTS (Port 8000)
+python3 -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+
+# 3. Terminal — Mobil Uygulama (Expo Go / Web)
+cd mobile
+EXPO_PUBLIC_API_URL=http://<BILGISAYAR_IP>:8000 npx expo start
 ```
 
-- Panel: http://localhost:8000/dashboard/
-- Ortak harita: http://localhost:8000/dashboard/map.html
-- API dokümanı: http://localhost:8000/docs
+> **Not:** Telefonda **Expo Go** ile test etmek için telefon ve bilgisayar aynı Wi-Fi ağında olmalıdır. Bilgisayarda tarayıcıdan denemek için Expo terminalinde `w` tuşuna basabilirsiniz.
 
-**Telefonda test:** telefon ve bilgisayar aynı ağda olmalı. Mobil uygulamaya bilgisayarın IP'sini verin:
-`$env:EXPO_PUBLIC_API_URL="http://192.168.x.x:8000"; npx expo start`
+### 3. Erişim Adresleri
+* **Yönetim Paneli:** http://localhost:8000/dashboard/
+* **Ortak Risk Haritası:** http://localhost:8000/dashboard/map.html
+* **API Dokümantasyonu (Swagger):** http://localhost:8000/docs
+* **VLM Sağlık Kontrolü:** http://localhost:8001/health
 
-**Testler:** `pip install -r backend/requirements-dev.txt; python -m pytest backend/tests -q`
+### 4. Testler
+```bash
+pip install -r backend/requirements-dev.txt
+python3 -m pytest backend/tests -q
+```
 
-## VLM modelini değiştirme
+---
 
-`.env`:
+## Mimari
+
+Ayrıntılı diyagram: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
+```text
+Hackathon-26-STNM/
+├── vlm_service/          Bağımsız VLM & Live servisi (port 8001)
+│   └── app/              live.py (gemini-4-live WS) · providers/ (gemini · openai_compat · mock)
+├── backend/              FastAPI API + WebSocket + Edge-TTS (port 8000)
+│   ├── app/core/         yapılandırma, realtime hub, geo
+│   ├── app/db/           SQLAlchemy modelleri
+│   ├── app/modules/      vision · risks · sos · users · transit · tts · events
+│   └── tests/            pytest
+├── dashboard/            Yönetim paneli + herkese açık ortak harita (Leaflet)
+├── mobile/               Expo SDK 58 (React Native) — iOS, Android, Web
+│   └── src/              api · services (speech, haptics, geo, identity) · state · screens
+└── docs/                 mimari dokümanı ve ekran görüntüleri
+```
+
+---
+
+## VLM Model Yapılandırması (`.env`)
 
 | Amaç | Ayar |
 |---|---|
-| Gemini | `VLM_PROVIDER=gemini`, `VLM_MODEL=gemini-2.5-flash`, `GEMINI_API_KEY=...` (virgülle birden çok anahtar) |
-| Yerel model (Ollama) | `VLM_PROVIDER=openai_compat`, `OPENAI_BASE_URL=http://localhost:11434/v1`, `VLM_MODEL=qwen2.5vl` |
-| Kendi ince ayarlı modelimiz (vLLM) | `VLM_PROVIDER=openai_compat`, `OPENAI_BASE_URL=http://gpu-sunucu:8000/v1`, `VLM_MODEL=<model>` |
-| İnternetsiz demo | `VLM_PROVIDER=mock` — **gerçek analiz yapmaz**, sabit senaryolar döner ve arayüzde "mock" olarak işaretlenir |
+| **Tek Fotoğraf / Video** | `VLM_PROVIDER=gemini`, `VLM_MODEL=gemini-3.5-flash-lite`, `GEMINI_API_KEY=...` |
+| **Canlı Mod (WebSocket)** | `VLM_LIVE_MODEL=gemini-4-live` *(otomatik yedek: `gemini-3.1-flash-live-preview` → `gemini-2.5-flash-native-audio-latest`)* |
+| **Çoklu API Anahtarı** | `GEMINI_API_KEY` virgülle veya `GEMINI_API_KEY_1..N` satırlarıyla round-robin rotasyon |
+| **Yerel / Özel Model** | `VLM_PROVIDER=openai_compat`, `OPENAI_BASE_URL=http://localhost:11434/v1`, `VLM_MODEL=qwen2.5vl` |
+| **İnternetsiz Demo** | `VLM_PROVIDER=mock` *(gerçek analiz yapmaz, sabit senaryolar döner)* |
 
-## Uçtan uca demo senaryosu
+---
 
-1. Panel ekranda açık (`/dashboard/`), telefon uygulaması bağlı.
-2. **Çevre** sekmesi → "Önümde ne var?" → telefon *"Dikkat! Önünüzde yaklaşık 8 metre yol çalışması var. Sağdan dolaşın."* der, titrer.
-3. Panelde risk anında haritaya ve listeye düşer; ikinci bir telefon aynı noktayı analiz edince kayıt **birleşir** (2 bildirim).
-4. Operatör paneldeki **Doğrula** ile insan onayı verir.
-5. Üçüncü kullanıcı o noktaya yaklaşınca, kamera açmadan, ortak haritadan sesli ön uyarı alır.
-6. **Otobüs** → D1 → "Ordu Caddesi Merkez" → **Simülasyon**: yaklaşan duraklar, "iki durak kaldı", "hazırlanın", "şimdi inin" duyuruları.
-7. **SOS** → 3 sn geri sayım → panelde alarm + konum; operatör "Müdahaleye al" deyince telefon *"Çağrınız alındı, … ilgileniyor"* der.
+## Erzincan Toplu Taşıma Verisi — Dürüstlük Notu
 
-## Erzincan toplu taşıma verisi — dürüstlük notu
-
-Erzincan Belediyesi'nin resmi hat/durak verisine (açık veri, GTFS veya API) ulaşılamadı; OpenStreetMap'te de Erzincan otobüs hattı kaydı yok. Bu yüzden `backend/app/modules/transit/data/erzincan_lines.json` içindeki **D1 hattı doğrulanmamış bir demo hattıdır**:
-
-- Uç noktalar (Gar, Ordu Caddesi, Erzincan Park AVM, Otogar) OSM/Nominatim'deki gerçek konumlardır.
-- Güzergâh OSRM ile gerçek sokaklar üzerinden çizildi.
-- Ara durakların yerleri ve adları **temsilidir**.
-- Dosyada `"verified": false` yazar; uygulama ve panel bunu kullanıcıya gösterir.
-
-Resmi veri geldiğinde aynı biçimde yeni bir JSON dosyası koymak yeterlidir; kod değişmez. Kamuya açık kaynaklarda EBYÜ Yalnızbağ Kampüsü için 14 / 14-A hatlarından söz ediliyor, ancak bu hatların durak ve güzergâh bilgisi bulunamadı.
-
-## Kullanılan kaynaklar
-
-- **Önceki çalışmamızdan yeniden kullanılanlar** (VoiceGuide AI): görüntü ön işleme (`vlm_service/app/image_utils.py`), Gemini istemcisi ve anahtar rotasyonu deseni, veritabanı bağlantı deseni, kerteriz/saat yönü hesapları (`mobile/src/services/geo.ts`).
-- FastAPI, SQLAlchemy, Pydantic, httpx, Pillow, OpenCV, google-genai
-- Expo SDK 58 (expo-camera, expo-location, expo-speech, expo-haptics, expo-image-picker), react-native-webview, AsyncStorage
-- Leaflet, OpenStreetMap karoları, Nominatim, OSRM
-- Google Gemini API (VLM)
-
-## Bilinen sınırlar / sonraki adımlar
-
-- MVP'de kimlik doğrulama yok (kimlik = cihazda üretilen id). Panel uçları üretim öncesi yetkilendirilmelidir.
-- Riskin konumu pusula yönü ve modelin mesafe tahminine dayanır; GPS hatası 5–15 m olabilir.
-- Kendi ince ayarlı modelimiz için `openai_compat` bağlantısı hazır; model ve metrikler eklenecek.
-- Mobil uygulama basit sekme yapısı kullanıyor; büyüdükçe Expo Router'a geçilebilir.
+Erzincan Belediyesi'nin resmi GTFS veya canlı API verisine kamuya açık kaynaklardan ulaşılamadığı için `backend/app/modules/transit/data/` altındaki güzergâhlar doğrulanmamış/tahmini demo verisidir ve arayüzde kullanıcıya açıkça belirtilir. Resmi veri sağlandığında kod değişmeden yalnızca aynı biçimde JSON eklenmesi yeterlidir.
