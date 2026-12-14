@@ -1,6 +1,6 @@
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { CameraView, useCameraPermissions, type CameraPictureOptions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { api } from "../api/client";
 import type { Analysis } from "../api/types";
@@ -9,6 +9,7 @@ import { announceStatus, useTheme } from "../theme/ThemeContext";
 import { SEV_TR, SPACE } from "../theme/tokens";
 import { LIVE_ANALYSIS_MS, WS_URL } from "../config";
 import { vibrate } from "../services/haptics";
+import { startLiveVision } from "../services/liveVision";
 import { say, stopSpeech } from "../services/speech";
 import { useApp } from "../state/AppContext";
 
@@ -29,6 +30,8 @@ export default function VisionScreen() {
   autoReadRef.current = t.settings.autoRead;
   const [perm, requestPerm] = useCameraPermissions();
   const cam = useRef<CameraView>(null);
+  const cameraReady = useRef(false);
+  const takingPicture = useRef(false);
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState(false);
   const [liveStatus, setLiveStatus] = useState("");
@@ -36,18 +39,32 @@ export default function VisionScreen() {
   const [mappedInfo, setMappedInfo] = useState("");
   const [error, setError] = useState("");
   const busyRef = useRef(false);
-  const wsRef = useRef<WebSocket | null>(null);
-  const awaitingLiveRef = useRef(false);
-  const lastSentRef = useRef(0);
   // Canlı moddaki zamanlayıcı her zaman güncel konumu kullansın
   const ctx = useRef({ profile, pos, heading });
   ctx.current = { profile, pos, heading };
 
-  function applyAnalysis(
+  const setCamera = useCallback((camera: CameraView | null) => {
+    cam.current = camera;
+    cameraReady.current = false;
+  }, []);
+
+  const takePicture = useCallback(async (options: CameraPictureOptions) => {
+    const camera = cam.current;
+    if (!camera || !cameraReady.current || takingPicture.current) return;
+
+    takingPicture.current = true;
+    try {
+      return await camera.takePictureAsync(options);
+    } finally {
+      takingPicture.current = false;
+    }
+  }, []);
+
+  const applyAnalysis = useCallback((
     a: Analysis,
     mappedRisks: { id: string; merged: boolean; report_count: number }[],
     isLive: boolean,
-  ) {
+  ) => {
     setResult(a);
     const merged = mappedRisks.filter((m) => m.merged).length;
     const added = mappedRisks.length - merged;
@@ -65,7 +82,7 @@ export default function VisionScreen() {
     }
     setSpokenByApp(speak);
     if (a.hazards.length) vibrate(a.max_severity);
-  }
+  }, []);
 
   async function send(uri: string, kind: "image" | "video" | "live", mime?: string) {
     const { profile, pos, heading } = ctx.current;
@@ -88,8 +105,7 @@ export default function VisionScreen() {
   }
 
   async function snap(kind: "image" | "live") {
-    if (!cam.current) return;
-    const photo = await cam.current.takePictureAsync({
+    const photo = await takePicture({
       quality: 0.35,
       shutterSound: false,
       skipProcessing: true,
@@ -101,100 +117,68 @@ export default function VisionScreen() {
     await send(uri, kind);
   }
 
-  // Canlı mod: Gemini Live WebSocket oturumu üzerinden sürekli kare akışı
+  const liveProfileId = profile?.id;
+  const shareLiveRisks = profile?.shareRisks;
+
   useEffect(() => {
-    setMode(live ? "vision" : "idle");
-    if (!live) {
-      wsRef.current?.close();
-      wsRef.current = null;
-      awaitingLiveRef.current = false;
-      stopSpeech();
-      setLiveStatus("");
-      return;
-    }
+    if (!live || !liveProfileId) return;
 
-    const { profile } = ctx.current;
-    if (!profile) return;
-
+    setMode("vision");
     setError("");
     setLiveStatus("Canlı akışa bağlanıyor…");
     say("Canlı analiz başladı.", "low", { dedupeMs: 0 });
 
-    const url = `${WS_URL}/api/vision/live?user_id=${encodeURIComponent(profile.id)}&share=${profile.shareRisks}`;
-    const ws = new WebSocket(url);
-    wsRef.current = ws;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    let closed = false;
-
-    const sendLiveFrame = async () => {
-      if (closed || !cam.current || ws.readyState !== WebSocket.OPEN) return;
-      if (awaitingLiveRef.current && Date.now() - lastSentRef.current < 5500) return;
-      awaitingLiveRef.current = true;
-      lastSentRef.current = Date.now();
-      try {
-        const photo = await cam.current.takePictureAsync({
+    const stopLiveVision = startLiveVision({
+      url: `${WS_URL}/api/vision/live?user_id=${encodeURIComponent(liveProfileId)}&share=${shareLiveRisks}`,
+      intervalMs: LIVE_ANALYSIS_MS,
+      captureFrame: async () => {
+        const photo = await takePicture({
           quality: 0.25,
           shutterSound: false,
           skipProcessing: true,
           base64: true,
         });
-        if (!photo?.base64 || closed || ws.readyState !== WebSocket.OPEN) {
-          awaitingLiveRef.current = false;
-          return;
-        }
+        if (!photo?.base64) return null;
+
         const { pos, heading } = ctx.current;
-        ws.send(JSON.stringify({
-          type: "frame",
-          data: photo.base64,
-          lat: pos.lat,
-          lng: pos.lng,
-          heading,
-        }));
-      } catch {
-        awaitingLiveRef.current = false;
-      }
-    };
-
-    ws.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(String(ev.data));
-        if (msg.type === "ready") {
-          setLiveStatus(`● Canlı bağlı (${msg.provider}/${msg.model})`);
-          sendLiveFrame();
-          timer = setInterval(sendLiveFrame, LIVE_ANALYSIS_MS);
-        } else if (msg.type === "analysis" && msg.analysis) {
-          awaitingLiveRef.current = false;
-          applyAnalysis(msg.analysis, msg.mapped_risks || [], true);
-        } else if (msg.type === "warning") {
-          setLiveStatus(`● ${msg.detail}`);
-        } else if (msg.type === "error") {
-          awaitingLiveRef.current = false;
-          setError(msg.detail || "Canlı akış hatası");
+        return { data: photo.base64, lat: pos.lat, lng: pos.lng, heading };
+      },
+      onEvent: (event) => {
+        switch (event.type) {
+          case "ready":
+            setError("");
+            setLiveStatus(`● Canlı bağlı (${event.provider}/${event.model})`);
+            break;
+          case "analysis":
+            setError("");
+            applyAnalysis(event.analysis, event.mapped_risks ?? [], true);
+            break;
+          case "warning":
+            setLiveStatus(`● ${event.detail}`);
+            break;
+          case "error":
+            setError(event.detail || "Canlı akış hatası");
+            break;
+          case "reconnecting":
+            setLiveStatus(event.timedOut
+              ? "Canlı analiz zaman aşımına uğradı. Yeniden bağlanıyor…"
+              : "Canlı bağlantı kesildi. Yeniden bağlanıyor…");
+            break;
+          case "stopped":
+            setError(event.detail);
+            setLive(false);
+            break;
         }
-      } catch {
-        awaitingLiveRef.current = false;
-      }
-    };
-
-    ws.onerror = () => {
-      awaitingLiveRef.current = false;
-      setError("Canlı WebSocket bağlantısı kurulamadı.");
-    };
-
-    ws.onclose = () => {
-      awaitingLiveRef.current = false;
-      if (!closed) setLiveStatus("● Canlı bağlantı kapandı");
-    };
+      },
+    });
 
     return () => {
-      closed = true;
-      if (timer) clearInterval(timer);
-      awaitingLiveRef.current = false;
-      ws.close();
-      wsRef.current = null;
+      stopLiveVision();
+      stopSpeech();
+      setMode("idle");
       setLiveStatus("");
     };
-  }, [live]);
+  }, [live, liveProfileId, shareLiveRisks, setMode, takePicture, applyAnalysis]);
 
   async function pickMedia() {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 0.7, videoMaxDuration: 30 });
@@ -233,7 +217,15 @@ export default function VisionScreen() {
           importantForAccessibility="no-hide-descendants"
           style={{ height: 210, backgroundColor: t.c.paper2, overflow: "hidden", borderRadius: 2 }}
         >
-          {perm.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing="back" animateShutter={false} /> : null}
+          {perm.granted ? (
+            <CameraView
+              ref={setCamera}
+              onCameraReady={() => { cameraReady.current = true; }}
+              style={{ flex: 1 }}
+              facing="back"
+              animateShutter={false}
+            />
+          ) : null}
         </View>
       </TickFrame>
 
@@ -263,7 +255,7 @@ export default function VisionScreen() {
           checked={live}
           label={live ? "Canlı modu durdur" : "Canlı mod"}
           a11yLabel="Canlı mod"
-          hint={`Açıkken ${LIVE_ANALYSIS_MS / 1000} saniyede bir analiz eder ve uyarıları okur`}
+          hint={`Çekimler arasında en az ${LIVE_ANALYSIS_MS / 1000} saniye bekler ve analiz sonuçlarını okur`}
           variant={live ? "dangerLine" : "secondary"}
           disabled={!perm.granted}
           onPress={() => setLive((v) => !v)}

@@ -38,7 +38,7 @@ function Shell() {
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: SPACE.sm, borderBottomWidth: 1, borderBottomColor: t.c.rule }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text accessibilityRole="header" style={{ color: t.c.ink, fontSize: t.type.title, fontWeight: t.weight.display, letterSpacing: -0.4 }}>
-            YolGözü
+            Yoldaş
           </Text>
           <View accessible accessibilityLabel={statusA11y} accessibilityLiveRegion="polite" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: SPACE.md }}>
             <T v="small" color={online ? t.c.accent : t.c.sev.critical} style={{ fontWeight: t.weight.strong }}>
