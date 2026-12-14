@@ -12,6 +12,8 @@ from typing import Optional
 from ...core.geo import haversine_m
 
 DATA_DIR = Path(__file__).parent / "data"
+ESTIMATED_ROUTE_TOLERANCE_M = 170
+ESTIMATED_ALERT_RADIUS_M = 260
 
 
 @lru_cache
@@ -59,23 +61,30 @@ def progress(line_id: str, lat: float, lng: float, target_stop_id: Optional[str]
         if d < best[0]:
             best = (d, cum[i - 1] + t * (cum[i] - cum[i - 1]))
     off_route_m, along = best
-    on_route = off_route_m <= 60
+    estimated = bool(line.get("estimated"))
+    on_route = off_route_m <= (ESTIMATED_ROUTE_TOLERANCE_M if estimated else 60)
 
     stops = line["stops"]
-    upcoming = [s for s in stops if s["dist_from_start_m"] >= along - 25]
+    route_stops = [s for s in stops if s["dist_from_start_m"] is not None]
+    upcoming = [s for s in route_stops if s["dist_from_start_m"] >= along - 25]
     next_stop = upcoming[0] if upcoming else None
     target = next((s for s in stops if s["id"] == target_stop_id), None)
 
     def info(s):
         if not s:
             return None
-        return {**s, "remaining_m": max(0, round(s["dist_from_start_m"] - along)),
+        distance_along = s["dist_from_start_m"]
+        return {**s, "remaining_m": max(0, round(distance_along - along)) if distance_along is not None else None,
                 "direct_m": round(haversine_m(lat, lng, s["lat"], s["lng"]))}
 
     tgt = info(target)
     stops_left = None
-    if target:
-        stops_left = sum(1 for s in stops if along - 25 <= s["dist_from_start_m"] <= target["dist_from_start_m"])
+    if target and target["dist_from_start_m"] is not None:
+        stops_left = sum(1 for s in upcoming if s["dist_from_start_m"] <= target["dist_from_start_m"])
+    near_estimated_target = bool(
+        estimated and tgt and tgt["direct_m"] <= ESTIMATED_ALERT_RADIUS_M
+        and (on_route or tgt.get("kind") == "estimate_off_shape")
+    )
     return {
         "line_id": line_id,
         "along_m": round(along),
@@ -85,5 +94,9 @@ def progress(line_id: str, lat: float, lng: float, target_stop_id: Optional[str]
         "after_next": info(upcoming[1]) if len(upcoming) > 1 else None,
         "target": tgt,
         "stops_until_target": stops_left,
-        "arrived": bool(on_route and tgt and -60 <= tgt["dist_from_start_m"] - along <= 30 and tgt["direct_m"] <= 60),
+        "near_estimated_target": near_estimated_target,
+        "arrived": bool(
+            not estimated and on_route and tgt and tgt["dist_from_start_m"] is not None
+            and -60 <= tgt["dist_from_start_m"] - along <= 30 and tgt["direct_m"] <= 60
+        ),
     }

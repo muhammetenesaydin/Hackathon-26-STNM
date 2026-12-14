@@ -10,7 +10,7 @@ import { say } from "../services/speech";
 import { spokenDistance } from "../services/geo";
 
 export type PositionSource = "gps" | "simulation" | "demo";
-export interface Pos { lat: number; lng: number }
+export interface Pos { lat: number; lng: number; accuracy?: number | null; timestamp?: number }
 
 interface Ctx {
   profile: Profile | null;
@@ -53,7 +53,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (status !== "granted") return;
       subs.push(await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 3 },
-        (l) => setGps({ lat: l.coords.latitude, lng: l.coords.longitude }),
+        (l) => setGps({ lat: l.coords.latitude, lng: l.coords.longitude, accuracy: l.coords.accuracy, timestamp: l.timestamp }),
       ));
       if (Platform.OS !== "web") {
         subs.push(await Location.watchHeadingAsync((h) => setHeading(h.trueHeading >= 0 ? h.trueHeading : h.magHeading)));

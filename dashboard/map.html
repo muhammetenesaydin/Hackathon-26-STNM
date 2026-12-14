@@ -33,8 +33,18 @@ function render() {
 }
 async function drawLine(id) {
   const l = await api(`/api/transit/lines/${id}`);
-  L.polyline(l.shape, { color: l.color, weight: 6, opacity: .75 }).addTo(map);
-  l.stops.forEach(s => L.circleMarker([s.lat, s.lng], { radius: 5, color: l.color, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(s.name).addTo(map));
+  if (l.shape.length) {
+    L.polyline(l.shape, { color: l.color, weight: 6, opacity: .75, dashArray: l.estimated ? "8 6" : undefined }).addTo(map);
+  }
+  l.stops.forEach(s => {
+    const candidate = s.kind === "map_candidate";
+    const kind = candidate ? "Haritadaki durak adayı" : l.estimated ? "Tahmini rota noktası" : null;
+    const label = [s.name, s.landmark, kind].filter(Boolean).join(" · ");
+    L.circleMarker([s.lat, s.lng], { radius: 6, color: l.color, fillColor: candidate ? "#fbbf24" : "#fff", fillOpacity: 1 })
+      .bindTooltip(s.code ? esc(s.code) : esc(s.name), { permanent: Boolean(s.code), direction: "top" })
+      .bindPopup(esc(label))
+      .addTo(map);
+  });
 }
 function setMe(lat, lng, follow) {
   if (!me) me = L.circleMarker([lat, lng], { radius: 9, color: "#fff", weight: 3, fillColor: "#2f5bd3", fillOpacity: 1 }).addTo(map);
