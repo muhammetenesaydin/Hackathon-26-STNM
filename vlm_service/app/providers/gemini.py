@@ -40,6 +40,7 @@ class GeminiProvider(VLMProvider):
                         response_mime_type="application/json",
                         temperature=0.1,
                         max_output_tokens=300,
+                        thinking_config=types.ThinkingConfig(thinking_budget=0),
                     ),
                 )
                 log.info("Gemini anahtar #%d/%d ile yanıt alındı", key_idx + 1, total)

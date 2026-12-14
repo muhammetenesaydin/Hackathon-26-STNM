@@ -58,8 +58,8 @@ class Settings:
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     # Ana sağlayıcı hata verirse kullanılacak yedek (boş = yedek yok)
     VLM_FALLBACK_PROVIDER = os.getenv("VLM_FALLBACK_PROVIDER", "mock")
-    MAX_IMAGE_SIZE = (1024, 1024)
-    JPEG_QUALITY = 85
+    MAX_IMAGE_SIZE = (640, 640)
+    JPEG_QUALITY = 65
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 
