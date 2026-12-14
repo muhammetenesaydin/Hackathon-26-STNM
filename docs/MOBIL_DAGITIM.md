@@ -37,7 +37,7 @@ npx eas-cli@latest init
 `EXPO_PUBLIC_API_URL` değişkenini EAS projesinin `preview` ortamına ekleyin. Örnek adresi sunucunun HTTPS adresiyle değiştirin. Sonuna `/api` eklemeyin.
 
 ```bash
-npx eas-cli@latest env:create --environment preview --name EXPO_PUBLIC_API_URL --value https://sunucu.ekip-agi.ts.net --visibility plaintext
+npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_API_URL --value https://sunucu.ekip-agi.ts.net --visibility plaintext
 npx eas-cli@latest build --platform android --profile preview
 ```
 
