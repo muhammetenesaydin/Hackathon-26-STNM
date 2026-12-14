@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!backend/
+!backend/requirements.txt
+!backend/app/
+!backend/app/**
+!dashboard/
+!dashboard/**
+!vlm_service/
+!vlm_service/requirements.txt
+!vlm_service/app/
+!vlm_service/app/**
+**/__pycache__/
+**/*.pyc

@@ -1,4 +1,4 @@
-﻿module.exports = ({ config }) => {
+module.exports = ({ config }) => {
   if (process.env.EAS_BUILD === "true") {
     const value = process.env.EXPO_PUBLIC_API_URL?.trim();
     const url = URL.canParse(value) ? new URL(value) : null;
