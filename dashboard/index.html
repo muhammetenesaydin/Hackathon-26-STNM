@@ -6,91 +6,173 @@
 <title>YolGözü — Yönetim Paneli</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="tokens.css?v=vantage1" />
 <style>
-  :root {
-    --bg: #f4f6fa; --card: #fff; --line: #e4e8f0; --text: #101828; --muted: #667085;
-    --brand: #1d3a8a; --brand2: #2f5bd3; --ok: #12b76a; --warn: #f5a524; --bad: #d92d20;
-  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: var(--brand); color: #fff; }
-  header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
-  header .sub { opacity: .75; font-size: 13px; }
-  header .live { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: #98a2b3; }
-  .dot.on { background: #32d583; box-shadow: 0 0 0 3px rgba(50,213,131,.3); }
-  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; padding: 12px 20px 0; }
-  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
-  .stat b { font-size: 24px; display: block; }
-  .stat span { color: var(--muted); font-size: 12px; }
-  .stat.alert b { color: var(--bad); }
-  main { flex: 1; display: grid; grid-template-columns: 340px 1fr 360px; gap: 12px; padding: 12px 20px 16px; min-height: 0; }
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; }
-  .panel h2 { font-size: 14px; margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
-  .panel h2 .count { margin-left: auto; background: var(--bg); border-radius: 99px; padding: 1px 9px; font-size: 12px; color: var(--muted); }
-  .list { overflow: auto; flex: 1; }
-  .item { padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
-  .item:hover { background: #f9fafb; }
-  .item .t { font-weight: 600; display: flex; gap: 6px; align-items: center; }
-  .item .m { color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .pill { font-size: 11px; padding: 1px 8px; border-radius: 99px; color: #fff; font-weight: 600; white-space: nowrap; }
-  .btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-  button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
-  button:hover { border-color: var(--brand2); color: var(--brand2); }
-  button.primary { background: var(--brand2); color: #fff; border-color: var(--brand2); }
-  button.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
-  button.danger { color: var(--bad); }
-  .sos-pending { border-left: 4px solid var(--bad); background: #fff5f4; animation: blink 1.2s infinite alternate; }
-  .sos-in_progress { border-left: 4px solid var(--warn); }
-  .sos-resolved { border-left: 4px solid var(--ok); opacity: .7; }
-  @keyframes blink { from { background: #fff5f4; } to { background: #ffe4e0; } }
-  .center { display: grid; grid-template-rows: 1fr 210px; gap: 12px; min-height: 0; }
-  #map { border-radius: 10px; border: 1px solid var(--line); min-height: 0; }
-  .filters { display: flex; gap: 6px; padding: 8px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
-  .chip { border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; font-size: 12px; cursor: pointer; user-select: none; background: #fff; }
-  .chip.on { background: var(--brand); color: #fff; border-color: var(--brand); }
-  .tabs { display: flex; gap: 4px; margin-left: auto; }
-  .toast { position: fixed; right: 20px; bottom: 20px; background: var(--bad); color: #fff; padding: 14px 18px; border-radius: 10px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.2); display: none; z-index: 9999; max-width: 360px; }
-  .ev-row { display: grid; grid-template-columns: 90px 10px 1fr; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--line); font-size: 13px; align-items: center; }
-  .ev-row .d { width: 8px; height: 8px; border-radius: 50%; }
-  .ev-row time { color: var(--muted); font-size: 12px; }
-  .legend { display: flex; gap: 10px; font-size: 12px; color: var(--muted); }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    background: var(--color-paper); color: var(--color-ink-2);
+    font: 400 var(--text-md)/1.5 var(--font-body);
+  }
+  h1, h2 { color: var(--color-ink); margin: 0; font-weight: 500; letter-spacing: -0.01em; }
+  .wrap { width: 100%; max-width: 1760px; margin: 0 auto; padding: 0 var(--space-xl); }
+
+  /* Üst bar */
+  header { border-bottom: 1px solid var(--color-rule); }
+  header .wrap { display: flex; align-items: center; gap: var(--space-lg); padding-top: var(--space-md); padding-bottom: var(--space-md); }
+  header h1 { font-size: var(--text-lg); }
+  header h1 span { color: var(--color-muted); font-weight: 400; }
+  header .sub { color: var(--color-muted); font-size: var(--text-sm); }
+  .live { margin-left: auto; display: flex; align-items: center; gap: var(--space-sm); font-size: var(--text-sm); color: var(--color-ink); }
+  .dot { width: 8px; height: 8px; background: var(--color-rule-2); }
+  .dot.on { background: var(--color-accent); }
+
+  /* Ölçüm satırı */
+  .stats { margin-top: var(--space-lg); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: var(--space-md) 0; }
+  .stat { padding: var(--space-xs) var(--space-xl); border-left: 1px solid var(--color-rule); min-width: 0; }
+  .stat:first-child { border-left: 0; }
+  .stat b { display: block; color: var(--color-ink); font-size: var(--text-2xl); line-height: 1.1; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .stat span { color: var(--color-muted); font-size: var(--text-sm); }
+  .stat.alert b { color: var(--color-sev-critical); font-weight: 400; }
+
+  /* Ana alan */
+  main.wrap { flex: 1; display: grid; gap: var(--space-xl); padding-top: var(--space-lg); padding-bottom: var(--space-xl); grid-template-columns: minmax(0, 1fr); }
+  .panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .panel h2 {
+    font-size: var(--text-md); font-weight: 600; padding: var(--space-md) 0; display: flex; align-items: center; gap: var(--space-sm);
+    border-bottom: 1px solid var(--color-rule-2); flex-wrap: wrap;
+  }
+  .panel h2 + .list, .panel .filters + .list { border-top: 0; }
+  .panel h2.later { margin-top: var(--space-xl); }
+  .count { margin-left: auto; color: var(--color-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .list { overflow: auto; flex: 1; min-height: 0; }
+  .center { display: grid; gap: var(--space-xl); min-height: 0; grid-template-rows: minmax(360px, 1fr) auto; }
+  .mapbox { padding: 6px; min-height: 360px; display: flex; }
+  #map { flex: 1; border-radius: 2px; min-height: 0; }
+
+  /* Satırlar */
+  .item { padding: var(--space-md) var(--space-sm); border-bottom: 1px solid var(--color-rule); cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+  .item:hover { background: var(--color-paper-2); }
+  .item .t { color: var(--color-ink); font-weight: 500; display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; }
+  .item .m { color: var(--color-muted); font-size: var(--text-sm); margin-top: 2px; display: flex; flex-wrap: wrap; column-gap: var(--space-lg); row-gap: 2px; }
+  .item .m b { color: var(--color-ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .empty { padding: var(--space-lg) var(--space-sm); color: var(--color-muted); font-size: var(--text-sm); }
+
+  /* Etiketler: dolu zemin, koyu metin */
+  .pill, .tag { font-size: var(--text-xs); padding: 1px 10px; border-radius: var(--radius-pill); color: var(--color-sev-ink); font-weight: 600; white-space: nowrap; }
+  .tag-pending { background: var(--color-sev-critical); }
+  .tag-in_progress { background: var(--color-sev-medium); }
+  .tag-resolved { background: var(--color-accent); color: var(--color-accent-ink); }
+
+  /* SOS durumları: renk + etiket + kenar çubuğu */
+  .sos-pending { position: relative; background: var(--color-danger-deep); border-left: 4px solid var(--color-sev-critical); }
+  .sos-pending:hover { background: var(--color-danger-deep); }
+  .sos-pending::after { content: ""; position: absolute; left: -4px; top: 0; bottom: 0; width: 4px; background: var(--color-ink); animation: pulse 1.2s ease-in-out infinite alternate; }
+  .sos-in_progress { border-left: 4px solid var(--color-sev-medium); }
+  .sos-resolved { border-left: 4px solid var(--color-rule-2); opacity: .7; }
+  @keyframes pulse { from { opacity: 0; } to { opacity: .55; } }
+
+  /* Düğmeler */
+  .btns { display: flex; gap: var(--space-sm); margin-top: var(--space-sm); flex-wrap: wrap; }
+  button {
+    min-height: 40px; padding: 0 var(--space-lg); border-radius: var(--radius-pill); cursor: pointer;
+    font: 500 var(--text-sm)/1 var(--font-body); color: var(--color-ink);
+    background: transparent; border: 1px solid var(--color-rule-2);
+    transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+  }
+  button:hover { background: var(--color-paper-3); border-color: var(--color-ink-2); }
+  button:active { background: var(--color-rule); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--color-accent); color: var(--color-accent-ink); border-color: var(--color-accent); }
+  button.primary:hover { background: var(--color-accent-hi); border-color: var(--color-accent-hi); }
+  button.ok { color: var(--color-accent); border-color: var(--color-accent); }
+  button.danger { color: var(--color-sev-critical); }
+
+  /* Süzgeçler: açılıp kapanan düğmeler */
+  .filters { display: flex; gap: var(--space-sm); padding: var(--space-md) 0 var(--space-sm); flex-wrap: wrap; }
+  .chip { min-height: 36px; padding: 0 14px; color: var(--color-muted); }
+  .chip.on { color: var(--color-ink); background: var(--color-paper-3); border-color: var(--color-accent); }
+  .tabs { display: flex; gap: var(--space-sm); margin-left: auto; flex-wrap: wrap; }
+
+  /* Olay akışı */
+  .ev-row { display: grid; grid-template-columns: 76px 64px minmax(0, 1fr); gap: var(--space-md); padding: var(--space-sm); border-bottom: 1px solid var(--color-rule); font-size: var(--text-sm); align-items: baseline; }
+  .ev-row time { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .ev-row .sev { font-weight: 600; font-size: var(--text-xs); }
+  .ev-row b { color: var(--color-ink); font-weight: 500; }
+  .ev-row .msg { color: var(--color-muted); }
+  #event-list { max-height: 260px; }
+
+  /* Harita lejantı */
+  .legend { display: flex; gap: var(--space-md); font-size: var(--text-xs); color: var(--color-ink-2); background: var(--color-veil); padding: 6px 10px; border: 1px solid var(--color-rule-2); border-radius: var(--radius-frame); }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+
+  .toast {
+    position: fixed; right: var(--space-xl); bottom: var(--space-xl); z-index: 9999; max-width: 380px; display: none;
+    background: var(--color-sev-critical); color: var(--color-sev-ink); padding: var(--space-md) var(--space-lg);
+    border-radius: var(--radius-frame); font-weight: 600;
+  }
+
+  /* Geniş ekran: üç sütunlu, ekran yüksekliğine sığan operatör görünümü */
+  @media (min-width: 1280px) {
+    body { height: 100vh; }
+    main.wrap { grid-template-columns: 340px minmax(0, 1fr) 380px; min-height: 0; }
+    .center { grid-template-rows: minmax(0, 1fr) 240px; }
+    #event-list { max-height: none; }
+    #user-list { max-height: 30%; flex: none; }
+  }
+  /* Orta genişlik: harita üstte, SOS ve riskler yan yana */
+  @media (min-width: 900px) and (max-width: 1279px) {
+    main.wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .center { grid-column: 1 / -1; order: -1; }
+    #sos-list, #risk-list { max-height: 520px; }
+  }
+  @media (max-width: 899px) {
+    .wrap { padding: 0 var(--space-lg); }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--space-md); }
+    .stat:nth-child(odd) { border-left: 0; }
+    .stat { padding: var(--space-xs) var(--space-md); }
+    .center { order: -1; }
+    #sos-list, #risk-list { max-height: 480px; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <div>
-    <h1>YolGözü · Erişilebilirlik Komuta Paneli</h1>
-    <div class="sub">Erzincan — görme engelli bireyler için ortak risk ağı</div>
+  <div class="wrap">
+    <div>
+      <h1>YolGözü <span>komuta paneli</span></h1>
+      <div class="sub">Erzincan, görme engelli bireyler için ortak risk ağı</div>
+    </div>
+    <div class="live" role="status"><span class="dot" id="wsdot" aria-hidden="true"></span><span id="wstext">Bağlanıyor…</span></div>
   </div>
-  <div class="live"><span class="dot" id="wsdot"></span><span id="wstext">Bağlanıyor…</span></div>
 </header>
 
-<section class="stats">
-  <div class="stat"><b id="s-users">–</b><span>Aktif kullanıcı (son 2 dk)</span></div>
-  <div class="stat alert"><b id="s-sos">–</b><span>Açık SOS çağrısı</span></div>
-  <div class="stat"><b id="s-risks">–</b><span>Haritadaki aktif risk</span></div>
-  <div class="stat"><b id="s-crit">–</b><span>Yüksek / kritik risk</span></div>
-  <div class="stat"><b id="s-reports">–</b><span>Toplam VLM tespiti</span></div>
+<section class="wrap" aria-label="Özet">
+  <div class="stats ticks">
+    <div class="stat"><b id="s-users">–</b><span>Aktif kullanıcı, son 2 dk</span></div>
+    <div class="stat alert"><b id="s-sos">–</b><span>Açık SOS çağrısı</span></div>
+    <div class="stat"><b id="s-risks">–</b><span>Haritadaki aktif risk</span></div>
+    <div class="stat"><b id="s-crit">–</b><span>Yüksek ve kritik risk</span></div>
+    <div class="stat"><b id="s-reports">–</b><span>Toplam görüntü tespiti</span></div>
+  </div>
 </section>
 
-<main>
+<main class="wrap">
   <div class="panel">
-    <h2>🚨 SOS Çağrıları <span class="count" id="sos-count">0</span></h2>
-    <div class="list" id="sos-list"></div>
-    <h2 style="border-top:1px solid var(--line)">👥 Aktif Kullanıcılar <span class="count" id="user-count">0</span></h2>
-    <div class="list" id="user-list" style="max-height:30%"></div>
+    <h2>SOS çağrıları <span class="count" id="sos-count">0</span></h2>
+    <div class="list" id="sos-list" aria-live="polite"></div>
+    <h2 class="later">Aktif kullanıcılar <span class="count" id="user-count">0</span></h2>
+    <div class="list" id="user-list"></div>
   </div>
 
   <div class="center">
-    <div id="map"></div>
+    <div class="mapbox ticks"><div id="map" role="region" aria-label="Risk, kullanıcı ve SOS haritası"></div></div>
     <div class="panel">
-      <h2>🕑 Bildirim Geçmişi
-        <span class="tabs">
-          <span class="chip on" data-ev="">Tümü</span>
-          <span class="chip" data-ev="risk">Risk</span>
-          <span class="chip" data-ev="sos">SOS</span>
+      <h2>Bildirim geçmişi
+        <span class="tabs" role="group" aria-label="Olay türü">
+          <button type="button" class="chip on" data-ev="" aria-pressed="true">Tümü</button>
+          <button type="button" class="chip" data-ev="risk" aria-pressed="false">Risk</button>
+          <button type="button" class="chip" data-ev="sos" aria-pressed="false">SOS</button>
         </span>
       </h2>
       <div class="list" id="event-list"></div>
@@ -98,25 +180,25 @@
   </div>
 
   <div class="panel">
-    <h2>⚠️ Risk Bildirimleri <span class="count" id="risk-count">0</span></h2>
-    <div class="filters" id="sev-filters">
-      <span class="chip on" data-sev="critical">Kritik</span>
-      <span class="chip on" data-sev="high">Yüksek</span>
-      <span class="chip on" data-sev="medium">Orta</span>
-      <span class="chip on" data-sev="low">Düşük</span>
+    <h2>Risk bildirimleri <span class="count" id="risk-count">0</span></h2>
+    <div class="filters" id="sev-filters" role="group" aria-label="Seviye">
+      <button type="button" class="chip on" data-sev="critical" aria-pressed="true">Kritik</button>
+      <button type="button" class="chip on" data-sev="high" aria-pressed="true">Yüksek</button>
+      <button type="button" class="chip on" data-sev="medium" aria-pressed="true">Orta</button>
+      <button type="button" class="chip on" data-sev="low" aria-pressed="true">Düşük</button>
     </div>
-    <div class="filters" id="status-filters">
-      <span class="chip on" data-st="active">Aktif</span>
-      <span class="chip on" data-st="verified">Doğrulandı</span>
-      <span class="chip" data-st="dismissed">Reddedildi</span>
-      <span class="chip" data-st="expired">Arşiv</span>
+    <div class="filters" id="status-filters" role="group" aria-label="Durum">
+      <button type="button" class="chip on" data-st="active" aria-pressed="true">Aktif</button>
+      <button type="button" class="chip on" data-st="verified" aria-pressed="true">Doğrulandı</button>
+      <button type="button" class="chip" data-st="dismissed" aria-pressed="false">Reddedildi</button>
+      <button type="button" class="chip" data-st="expired" aria-pressed="false">Arşiv</button>
     </div>
     <div class="list" id="risk-list"></div>
   </div>
 </main>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="alert"></div>
 
-<script src="common.js"></script>
+<script src="common.js?v=vantage1"></script>
 <script>
 const state = { risks: new Map(), sos: new Map(), users: new Map(), events: [], evFilter: "" };
 const map = L.map("map", { zoomControl: true }).setView([39.7475, 39.4900], 14);
@@ -124,7 +206,7 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19,
 const layers = { risks: L.layerGroup().addTo(map), users: L.layerGroup().addTo(map), sos: L.layerGroup().addTo(map), transit: L.layerGroup() };
 L.control.layers(null, { "Riskler": layers.risks, "Kullanıcılar": layers.users, "SOS": layers.sos, "Otobüs hatları (demo)": layers.transit }).addTo(map);
 const legend = L.control({ position: "bottomleft" });
-legend.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.style.cssText = "background:#fff;padding:6px 10px;border-radius:8px";
+legend.onAdd = () => { const d = L.DomUtil.create("div", "legend");
   d.innerHTML = Object.values(SEV).map(s => `<span><i style="background:${s.color}"></i>${s.tr}</span>`).join(""); return d; };
 legend.addTo(map);
 
@@ -139,20 +221,20 @@ function renderRisks() {
   layers.risks.clearLayers();
   list.forEach(r => {
     L.marker([r.lat, r.lng], { icon: riskIcon(r) })
-      .bindPopup(`<b>${esc(r.label)}</b><br>${esc(r.type_tr)} · ${SEV[r.severity].tr}<br>${r.report_count} bildirim · güven %${Math.round(r.confidence * 100)}<br>${STATUS_TR[r.status]} · ${timeAgo(r.last_seen)}`)
+      .bindPopup(`<b>${esc(r.label)}</b><br>${esc(r.type_tr)}, ${SEV[r.severity].tr}<br>${r.report_count} bildirim, güven %${Math.round(r.confidence * 100)}<br>${STATUS_TR[r.status]}, ${timeAgo(r.last_seen)}`)
       .addTo(layers.risks);
   });
   document.getElementById("risk-count").textContent = list.length;
   document.getElementById("risk-list").innerHTML = list.map(r => `
     <div class="item" onclick="map.flyTo([${r.lat},${r.lng}],18)">
       <div class="t"><span class="pill" style="background:${SEV[r.severity].color}">${SEV[r.severity].tr}</span>${esc(r.label)}</div>
-      <div class="m">${esc(r.type_tr)} · ${r.report_count} bildirim · güven %${Math.round(r.confidence * 100)} · ${STATUS_TR[r.status]} · ${timeAgo(r.last_seen)}</div>
+      <div class="m"><span>${esc(r.type_tr)}</span><span><b>${r.report_count}</b> bildirim</span><span>güven <b>%${Math.round(r.confidence * 100)}</b></span><span>${STATUS_TR[r.status]}</span><span>${timeAgo(r.last_seen)}</span></div>
       <div class="btns" onclick="event.stopPropagation()">
-        ${r.status !== "verified" ? `<button class="ok" onclick="setRisk('${r.id}','verified')">✓ Doğrula</button>` : ""}
-        ${r.status !== "dismissed" ? `<button class="danger" onclick="setRisk('${r.id}','dismissed')">✕ Reddet</button>` : ""}
+        ${r.status !== "verified" ? `<button class="ok" onclick="setRisk('${r.id}','verified')">Doğrula</button>` : ""}
+        ${r.status !== "dismissed" ? `<button class="danger" onclick="setRisk('${r.id}','dismissed')">Reddet</button>` : ""}
         ${r.status !== "expired" ? `<button onclick="setRisk('${r.id}','expired')">Arşivle</button>` : `<button onclick="setRisk('${r.id}','active')">Yeniden aç</button>`}
       </div>
-    </div>`).join("") || `<div class="item m">Filtreye uyan risk yok.</div>`;
+    </div>`).join("") || `<div class="empty">Filtreye uyan risk yok.</div>`;
 }
 async function setRisk(id, status) { await api(`/api/risks/${id}`, { method: "PATCH", body: { status, by: "Panel operatörü" } }); }
 
@@ -161,21 +243,21 @@ function renderSos() {
   const list = [...state.sos.values()].sort((a, b) => (a.status === "resolved") - (b.status === "resolved") || new Date(b.created_at) - new Date(a.created_at));
   layers.sos.clearLayers();
   list.filter(s => s.status !== "resolved" && s.lat).forEach(s => {
-    L.circleMarker([s.lat, s.lng], { radius: 14, color: "#d92d20", fillColor: "#d92d20", fillOpacity: .5, weight: 3 })
+    L.circleMarker([s.lat, s.lng], { radius: 14, color: SEV.critical.color, fillColor: SEV.critical.color, fillOpacity: .45, weight: 3 })
       .bindPopup(`<b>SOS — ${esc(s.user?.name)}</b><br>${esc(s.note || "")}<br>${s.status_tr}`).addTo(layers.sos);
   });
   document.getElementById("sos-count").textContent = list.filter(s => s.status !== "resolved").length;
   document.getElementById("sos-list").innerHTML = list.map(s => `
     <div class="item sos-${s.status}" onclick="${s.lat ? `map.flyTo([${s.lat},${s.lng}],18)` : ""}">
-      <div class="t">${esc(s.user?.name || "Bilinmeyen")} <span class="pill" style="background:${s.status === "pending" ? "#d92d20" : s.status === "in_progress" ? "#f5a524" : "#12b76a"}">${s.status_tr}</span></div>
-      <div class="m">${esc(s.note || "Acil yardım")} · ${timeAgo(s.created_at)}</div>
-      <div class="m">${s.lat ? `📍 ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}` : "Konum yok"}${s.user?.phone ? ` · 📞 ${esc(s.user.phone)}` : ""}${s.user?.emergency_contact ? ` · Yakını: ${esc(s.user.emergency_contact)}` : ""}</div>
-      ${s.handled_by && s.status !== "pending" ? `<div class="m">İlgilenen: ${esc(s.handled_by)}</div>` : ""}
+      <div class="t">${esc(s.user?.name || "Bilinmeyen")} <span class="tag tag-${s.status}">${s.status_tr}</span></div>
+      <div class="m"><span>${esc(s.note || "Acil yardım")}</span><span>${timeAgo(s.created_at)}</span></div>
+      <div class="m"><span>${s.lat ? `Konum <b>${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</b>` : "Konum yok"}</span>${s.user?.phone ? `<span>Tel <b>${esc(s.user.phone)}</b></span>` : ""}${s.user?.emergency_contact ? `<span>Yakını <b>${esc(s.user.emergency_contact)}</b></span>` : ""}</div>
+      ${s.handled_by && s.status !== "pending" ? `<div class="m"><span>İlgilenen <b>${esc(s.handled_by)}</b></span></div>` : ""}
       <div class="btns" onclick="event.stopPropagation()">
         ${s.status === "pending" ? `<button class="primary" onclick="setSos('${s.id}','in_progress')">Müdahaleye al</button>` : ""}
         ${s.status !== "resolved" ? `<button class="ok" onclick="setSos('${s.id}','resolved')">Çözüldü</button>` : ""}
       </div>
-    </div>`).join("") || `<div class="item m">Çağrı yok.</div>`;
+    </div>`).join("") || `<div class="empty">Çağrı yok.</div>`;
 }
 async function setSos(id, status) { await api(`/api/sos/${id}`, { method: "PATCH", body: { status, handled_by: "Panel operatörü" } }); }
 
@@ -185,14 +267,14 @@ function renderUsers() {
   const list = [...state.users.values()].filter(u => new Date(u.last_seen).getTime() >= cutoff);
   layers.users.clearLayers();
   list.filter(u => u.lat).forEach(u => {
-    L.circleMarker([u.lat, u.lng], { radius: 7, color: "#fff", weight: 2, fillColor: "#2f5bd3", fillOpacity: 1 })
-      .bindTooltip(`${esc(u.name)} · ${modeTr(u.mode)}`).addTo(layers.users);
+    L.circleMarker([u.lat, u.lng], { radius: 7, color: INK.paper, weight: 2, fillColor: INK.user, fillOpacity: 1 })
+      .bindTooltip(`${esc(u.name)}, ${modeTr(u.mode)}`).addTo(layers.users);
   });
   document.getElementById("user-count").textContent = list.length;
   document.getElementById("user-list").innerHTML = list.map(u => `
     <div class="item" onclick="${u.lat ? `map.flyTo([${u.lat},${u.lng}],17)` : ""}">
-      <div class="t">${esc(u.name)}</div><div class="m">${modeTr(u.mode)} · ${timeAgo(u.last_seen)}</div>
-    </div>`).join("") || `<div class="item m">Aktif kullanıcı yok.</div>`;
+      <div class="t">${esc(u.name)}</div><div class="m"><span>${modeTr(u.mode)}</span><span>${timeAgo(u.last_seen)}</span></div>
+    </div>`).join("") || `<div class="empty">Aktif kullanıcı yok.</div>`;
 }
 const modeTr = (m) => ({ vision: "Çevre analizi", transit: "Otobüs takibi", idle: "Beklemede", sos: "SOS" }[m] || m);
 
@@ -201,8 +283,8 @@ function renderEvents() {
   const list = state.events.filter(e => !state.evFilter || e.kind.startsWith(state.evFilter)).slice(0, 150);
   document.getElementById("event-list").innerHTML = list.map(e => `
     <div class="ev-row"><time>${new Date(e.created_at).toLocaleTimeString("tr-TR")}</time>
-      <span class="d" style="background:${SEV[e.severity]?.color || "#888"}"></span>
-      <span><b>${esc(e.title)}</b> <span style="color:var(--muted)">${esc(e.message)}</span></span></div>`).join("");
+      <span class="sev" style="color:${SEV[e.severity]?.color || "var(--color-muted)"}">${SEV[e.severity]?.tr || ""}</span>
+      <span><b>${esc(e.title)}</b> <span class="msg">${esc(e.message)}</span></span></div>`).join("") || `<div class="empty">Henüz bildirim yok.</div>`;
 }
 
 async function refreshStats() {
@@ -239,16 +321,16 @@ async function loadAll() {
 
 connectWS((type, data) => {
   if (type.startsWith("risk.")) { state.risks.set(data.id, data); renderRisks(); }
-  else if (type === "sos.created") { state.sos.set(data.id, data); renderSos(); toast(`🚨 YENİ SOS: ${data.user?.name} — ${data.note || "Acil yardım"}`); if (data.lat) map.flyTo([data.lat, data.lng], 17); }
+  else if (type === "sos.created") { state.sos.set(data.id, data); renderSos(); toast(`Yeni SOS: ${data.user?.name}. ${data.note || "Acil yardım"}`); if (data.lat) map.flyTo([data.lat, data.lng], 17); }
   else if (type === "sos.updated") { state.sos.set(data.id, data); renderSos(); }
   else if (type === "user.presence") { state.users.set(data.id, data); renderUsers(); }
   else if (type === "event") { state.events.unshift(data); renderEvents(); }
   refreshStats();
 }, (on) => { document.getElementById("wsdot").classList.toggle("on", on); document.getElementById("wstext").textContent = on ? "Canlı" : "Bağlantı yok"; });
 
-document.querySelectorAll("#sev-filters .chip, #status-filters .chip").forEach(c => c.onclick = () => { c.classList.toggle("on"); renderRisks(); });
+document.querySelectorAll("#sev-filters .chip, #status-filters .chip").forEach(c => c.onclick = () => { c.classList.toggle("on"); c.setAttribute("aria-pressed", c.classList.contains("on")); renderRisks(); });
 document.querySelectorAll("[data-ev]").forEach(c => c.onclick = () => {
-  document.querySelectorAll("[data-ev]").forEach(x => x.classList.remove("on")); c.classList.add("on"); state.evFilter = c.dataset.ev; renderEvents();
+  document.querySelectorAll("[data-ev]").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); }); c.classList.add("on"); c.setAttribute("aria-pressed", "true"); state.evFilter = c.dataset.ev; renderEvents();
 });
 setInterval(() => { renderUsers(); refreshStats(); }, 15000);
 loadAll();

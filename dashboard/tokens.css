@@ -1,0 +1,69 @@
+/* Hallmark · redesign: full · scope: app · theme: Vantage (by request) · vantage: terrain/steel · shape: app screen */
+/* critique: the panel takes the mobile app's Vantage system (blue-black ground, steel ink, one lime signal, corner ticks, tabular figures); same system face as the app, so both surfaces read as one product. */
+/* waive: 48 · Leaflet injects its own colours into map markers and tiles; they are re-tinted here, not tokenised. */
+/* waive: severity hues (amber, orange, red) beside the lime — operators triage by them; every one is paired with its Turkish label. */
+
+/* Paylaşılan tokenlar: mobil uygulamadaki src/theme/tokens.ts ile aynı değerler. */
+:root {
+  --color-paper: #04090c;
+  --color-paper-2: #091015;
+  --color-paper-3: #111a1f;
+  --color-ink: #ebeff2;
+  --color-ink-2: #bdc6ca;
+  --color-muted: #a3adb2;
+  --color-rule: #20282c;
+  --color-rule-2: #66737a;
+  --color-accent: #bcf053;
+  --color-accent-hi: #ccfc76;
+  --color-accent-ink: #0f1703;
+  --color-focus: #bcf053;
+  --color-sev-low: #bdc6ca;
+  --color-sev-medium: #f5b83d;
+  --color-sev-high: #ff8a3d;
+  --color-sev-critical: #ff6b5f;
+  --color-sev-ink: #0a0d0f;
+  --color-danger-deep: #3a0f0c;
+  --color-user: #8fb8ff;
+  --color-veil: #04090cbf;
+
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-xs: 13px; --text-sm: 14px; --text-md: 16px; --text-lg: 20px; --text-xl: 28px; --text-2xl: 40px;
+  --space-xs: 4px; --space-sm: 8px; --space-md: 12px; --space-lg: 16px; --space-xl: 24px;
+  --radius-frame: 4px; --radius-pill: 999px; --tick: 10px;
+  --dur-short: 140ms; --ease-out: cubic-bezier(.2, .7, .2, 1);
+}
+
+html, body { overflow-x: clip; }
+*:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+/* Köşe işaretli çerçeve (Vantage): yalnızca köşeler çizilir */
+.ticks { position: relative; }
+.ticks::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  border: 1px solid var(--color-rule-2);
+  -webkit-mask: conic-gradient(at var(--tick) var(--tick), transparent 75%, var(--color-ink) 0) 0 0 / calc(100% - var(--tick)) calc(100% - var(--tick));
+  mask: conic-gradient(at var(--tick) var(--tick), transparent 75%, var(--color-ink) 0) 0 0 / calc(100% - var(--tick)) calc(100% - var(--tick));
+}
+
+/* Harita: OSM karoları koyu zemine uyacak şekilde tonlanır; işaretler etkilenmez */
+.leaflet-container { background: var(--color-paper-2); font-family: var(--font-body); }
+.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.45); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-tooltip {
+  background: var(--color-paper-3); color: var(--color-ink); border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-frame); box-shadow: none;
+}
+.leaflet-tooltip-top::before { border-top-color: var(--color-rule-2); }
+.leaflet-popup-content { font-size: var(--text-sm); line-height: 1.5; }
+.leaflet-container a.leaflet-popup-close-button { color: var(--color-muted); }
+.leaflet-bar a, .leaflet-control-layers {
+  background: var(--color-paper-3); color: var(--color-ink); border-color: var(--color-rule-2);
+}
+.leaflet-bar { border: 1px solid var(--color-rule-2); box-shadow: none; }
+.leaflet-control-layers { border: 1px solid var(--color-rule-2); box-shadow: none; border-radius: var(--radius-frame); }
+.leaflet-control-layers-toggle { filter: invert(1); }
+.leaflet-control-attribution { background: var(--color-veil) !important; color: var(--color-muted); }
+.leaflet-control-attribution a { color: var(--color-ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

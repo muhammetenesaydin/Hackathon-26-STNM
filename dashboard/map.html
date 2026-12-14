@@ -6,11 +6,12 @@
 <title>YolGözü — Ortak Risk Haritası</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>html, body, #map { margin: 0; height: 100%; } body { font-family: system-ui, sans-serif; }</style>
+<link rel="stylesheet" href="tokens.css?v=vantage1" />
+<style>html, body, #map { margin: 0; height: 100%; } body { font-family: var(--font-body); background: var(--color-paper); }</style>
 </head>
 <body>
 <div id="map"></div>
-<script src="common.js"></script>
+<script src="common.js?v=vantage1"></script>
 <script>
 // Herkese açık ortak harita. Mobil uygulama bunu WebView/iframe içinde gösterir.
 // ?lat=..&lng=..&line=D1 parametreleri ve postMessage({type:"me",lat,lng}) ile kullanıcı konumu güncellenir.
@@ -71,7 +72,7 @@ function render() {
   for (const r of risks.values()) {
     if (r.status !== "active" && r.status !== "verified") continue;
     L.marker([r.lat, r.lng], { icon: riskIcon(r) })
-      .bindPopup(`<b>${esc(r.label)}</b><br>${SEV[r.severity].tr} · ${r.report_count} bildirim<br>${timeAgo(r.last_seen)}`)
+      .bindPopup(`<b>${esc(r.label)}</b><br>${SEV[r.severity].tr}, ${r.report_count} bildirim<br>${timeAgo(r.last_seen)}`)
       .addTo(riskLayer);
   }
 }
@@ -83,7 +84,7 @@ async function drawLine(id) {
   l.stops.forEach(s => {
     const candidate = s.kind === "map_candidate";
     const kind = candidate ? "Haritadaki durak adayı" : l.estimated ? "Tahmini rota noktası" : null;
-    const label = [s.name, s.landmark, kind].filter(Boolean).join(" · ");
+    const label = [s.name, s.landmark, kind].filter(Boolean).join(", ");
     L.circleMarker([s.lat, s.lng], { radius: 6, color: l.color, fillColor: candidate ? "#fbbf24" : "#fff", fillOpacity: 1 })
       .bindTooltip(s.code ? esc(s.code) : esc(s.name), { permanent: Boolean(s.code), direction: "top" })
       .bindPopup(esc(label))
