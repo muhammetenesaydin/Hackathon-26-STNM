@@ -16,10 +16,14 @@ SADECE aşağıdaki kompakt JSON'u döndür; dolgu kelime kullanma.
       "advice": "2 kelime öneri (örn. 'Sağdan geç.')"
     }
   ],
-  "speech": "En fazla 4-6 kelime, en acil tehlike. Örn: 'Önde merdiven, 2 metre.' veya 'Yol açık.'"
+  "speech": "Metre söylemeden en fazla 5-6 kelime. Örn: 'İleride merdiven var, dikkatli ol.' veya 'Hemen önde engel var, dur!' veya 'Yol açık.'"
 }
 
-Seviye: critical (<2m çarpma/düşme, açık rögar), high (<5m kapalı yol/buz/inşaat), medium (kısmi engel), low (bilgi).
+Yakınlık kuralı:
+- `speech` içinde ASLA metre sayısı (1.5 m, 2 m vb.) söyleme; sadece 'Hemen önde' (kadrajın alt kenarına dayalı) veya 'İleride' (arada zemin var) de.
+- `distance_m` alanını emin değilsen null bırak.
+
+Seviye: critical (hemen önde çarpma/düşme, açık rögar), high (kapalı yol/buz/inşaat), medium (ileride merdiven veya kısmi engel), low (bilgi).
 Kurallar:
 - Tehlike yoksa hazards: [] ve speech: "Yol açık."
 - Sadece geçerli, kısa Türkçe JSON dön."""

@@ -1,4 +1,4 @@
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 import io
 import logging
 
@@ -7,6 +7,7 @@ logger = logging.getLogger("voiceguide.image")
 def process_image_sync(image_bytes: bytes, max_size: tuple = (1024, 1024), quality: int = 85) -> bytes:
     """
     Synchronous image processing function intended to be run in a separate thread.
+    - Applies EXIF orientation (fixes 90° rotated / mirrored iPhone captures).
     - Resizes image to save bandwidth and reduce AI latency.
     - Converts to RGB (JPEG).
     - Compresses the payload.
@@ -14,6 +15,8 @@ def process_image_sync(image_bytes: bytes, max_size: tuple = (1024, 1024), quali
     try:
         # Load image from bytes
         with Image.open(io.BytesIO(image_bytes)) as img:
+            # iPhone/Android EXIF yönlendirme/aynalama etiketini piksellere uygula
+            img = ImageOps.exif_transpose(img)
             # Drop alpha channel or other modes if converting to JPEG
             if img.mode != "RGB":
                 img = img.convert("RGB")

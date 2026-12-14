@@ -228,7 +228,7 @@ export default function VisionScreen() {
           importantForAccessibility="no-hide-descendants"
           style={{ height: 210, backgroundColor: t.c.paper2, overflow: "hidden", borderRadius: 2 }}
         >
-          {perm.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing="back" /> : null}
+          {perm.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing="back" animateShutter={false} /> : null}
         </View>
       </TickFrame>
 
