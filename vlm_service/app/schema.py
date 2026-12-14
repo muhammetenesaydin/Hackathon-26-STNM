@@ -71,7 +71,8 @@ _DIR_TR = {
 def build_speech(hazards: List[Hazard], summary: str = "", limit: int = 2) -> str:
     """Model konuşma metni vermezse, en önemli iki tehlikeden kısa bir uyarı kur."""
     if not hazards:
-        return summary or "Önünüzde belirgin bir engel görünmüyor."
+        # Modelin serbest özeti okunmaz: sabit ve doğrulanabilir bir cümle kullanılır.
+        return "Önünüzde belirgin bir engel görünmüyor."
     parts = []
     for h in hazards[:limit]:
         where = _DIR_TR.get(h.direction, "Yakınınızda")
