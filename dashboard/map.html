@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>YolGözü — Ortak Risk Haritası</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>html, body, #map { margin: 0; height: 100%; } body { font-family: system-ui, sans-serif; }</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="common.js"></script>
+<script>
+// Herkese açık ortak harita. Mobil uygulama bunu WebView/iframe içinde gösterir.
+// ?lat=..&lng=..&line=D1 parametreleri ve postMessage({type:"me",lat,lng}) ile kullanıcı konumu güncellenir.
+const q = new URLSearchParams(location.search);
+const start = [parseFloat(q.get("lat")) || 39.7475, parseFloat(q.get("lng")) || 39.49];
+const map = L.map("map", { zoomControl: false }).setView(start, 16);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OSM" }).addTo(map);
+const riskLayer = L.layerGroup().addTo(map);
+const risks = new Map();
+let me = q.get("lat") ? L.circleMarker(start, { radius: 9, color: "#fff", weight: 3, fillColor: "#2f5bd3", fillOpacity: 1 }).addTo(map) : null;
+
+function render() {
+  riskLayer.clearLayers();
+  for (const r of risks.values()) {
+    if (r.status !== "active" && r.status !== "verified") continue;
+    L.marker([r.lat, r.lng], { icon: riskIcon(r) })
+      .bindPopup(`<b>${esc(r.label)}</b><br>${SEV[r.severity].tr} · ${r.report_count} bildirim<br>${timeAgo(r.last_seen)}`)
+      .addTo(riskLayer);
+  }
+}
+async function drawLine(id) {
+  const l = await api(`/api/transit/lines/${id}`);
+  L.polyline(l.shape, { color: l.color, weight: 6, opacity: .75 }).addTo(map);
+  l.stops.forEach(s => L.circleMarker([s.lat, s.lng], { radius: 5, color: l.color, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(s.name).addTo(map));
+}
+function setMe(lat, lng, follow) {
+  if (!me) me = L.circleMarker([lat, lng], { radius: 9, color: "#fff", weight: 3, fillColor: "#2f5bd3", fillOpacity: 1 }).addTo(map);
+  me.setLatLng([lat, lng]);
+  if (follow) map.panTo([lat, lng]);
+}
+window.addEventListener("message", (e) => {
+  let d = e.data; try { if (typeof d === "string") d = JSON.parse(d); } catch { return; }
+  if (d?.type === "me") setMe(d.lat, d.lng, d.follow !== false);
+});
+document.addEventListener("message", (e) => window.dispatchEvent(new MessageEvent("message", { data: e.data }))); // Android WebView
+
+api("/api/risks").then(list => { list.forEach(r => risks.set(r.id, r)); render(); });
+if (q.get("line")) drawLine(q.get("line"));
+connectWS((type, data) => { if (type.startsWith("risk.")) { risks.set(data.id, data); render(); } });
+</script>
+</body>
+</html>
