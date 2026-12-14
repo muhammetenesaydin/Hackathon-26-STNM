@@ -12,7 +12,7 @@ flowchart LR
     D[("SQLite / PostgreSQL")]
     WS(("WebSocket /ws"))
   end
-  G["VLM sağlayıcısı<br/>Gemini · OpenAI uyumlu (Ollama/vLLM) · mock"]
+  G["VLM sağlayıcısı<br/>Ollama qwen2.5vl:3b (varsayılan) · Gemini · OpenAI uyumlu · mock"]
 
   M -- "görüntü / video, konum" --> A
   A -- "HTTP /v1/analyze" --> V --> G
@@ -38,7 +38,8 @@ flowchart LR
 
 - **VLM ayrı servis**: GPU'lu ayrı makineye taşınabilir, bağımsız ölçeklenir. Backend yalnızca `AnalysisResult` sözleşmesini bilir.
 - **Model değişimi = yapılandırma**: `.env` içinde `VLM_PROVIDER` / `VLM_MODEL`. Yeni model = `VLMProvider`'dan türeyen tek dosya + `registry.py`'de bir satır. İnce ayarlı kendi modelimiz vLLM ile sunulursa `openai_compat` sağlayıcısıyla kod değişmeden bağlanır.
-- **Yedek sağlayıcı**: Ana model hata verirse `VLM_FALLBACK_PROVIDER` devreye girer (demo internetsiz kalırsa `mock`). Mock yanıtları `provider: "mock"` olarak işaretlenir, gerçek analiz gibi sunulmaz.
+- **Yedek sağlayıcı**: Ana model hata verirse `VLM_FALLBACK_PROVIDER` ile tanımlı gerçek bir model devreye girer. `mock` yedek olarak kabul edilmez, çünkü uydurma tehlikeler okunurdu.
+- **Canlı mod güvenliği**: Model çıktısı şemaya zorlanır ve doğrulanır, konuşma metni sunucuda kurulur, tehlikeler ardışık karelerde teyit edilir (`vision/live_filter.py`), kesinti sesle bildirilir.
 - **Ortak harita kuralları** (`modules/risks/service.py`):
   - Haritaya yalnızca kalıcı türler girer (araç/yaya gibi geçici nesneler girmez), seviye ≥ orta, güven ≥ 0,5.
   - Tehlike, pusula yönü ve tahmini mesafeyle kullanıcının önüne yerleştirilir.

@@ -57,18 +57,33 @@ cd mobile; npx expo start        # telefonda Expo Go ile QR, tarayıcı için "w
 **Telefonda test:** telefon ve bilgisayar aynı ağda olmalı. Mobil uygulamaya bilgisayarın IP'sini verin:
 `$env:EXPO_PUBLIC_API_URL="http://192.168.x.x:8000"; npx expo start`
 
-**Testler:** `pip install -r backend/requirements-dev.txt; python -m pytest backend/tests -q`
+**Testler:** `pip install -r backend/requirements-dev.txt; python -m pytest backend/tests vlm_service/tests -q`
 
-## VLM modelini değiştirme
+## VLM modeli
 
-`.env`:
+Varsayılan: **yerel Ollama + `qwen2.5vl:3b`** (6 GB GPU'ya sığar, kare başına ~2–3 sn).
 
-| Amaç | Ayar |
+```powershell
+ollama pull qwen2.5vl:3b
+```
+
+| Amaç | `.env` ayarı |
 |---|---|
-| Gemini | `VLM_PROVIDER=gemini`, `VLM_MODEL=gemini-2.5-flash`, `GEMINI_API_KEY=...` (virgülle birden çok anahtar) |
-| Yerel model (Ollama) | `VLM_PROVIDER=openai_compat`, `OPENAI_BASE_URL=http://localhost:11434/v1`, `VLM_MODEL=qwen2.5vl` |
-| Kendi ince ayarlı modelimiz (vLLM) | `VLM_PROVIDER=openai_compat`, `OPENAI_BASE_URL=http://gpu-sunucu:8000/v1`, `VLM_MODEL=<model>` |
-| İnternetsiz demo | `VLM_PROVIDER=mock` — **gerçek analiz yapmaz**, sabit senaryolar döner ve arayüzde "mock" olarak işaretlenir |
+| Yerel model (varsayılan) | `VLM_PROVIDER=ollama`, `VLM_MODEL=qwen2.5vl:3b`, `OLLAMA_BASE_URL=http://127.0.0.1:11434` |
+| Gemini | `VLM_PROVIDER=gemini`, `VLM_MODEL=gemini-2.5-flash`, `GEMINI_API_KEY=...` |
+| OpenAI uyumlu (vLLM, kendi ince ayarlı model) | `VLM_PROVIDER=openai_compat`, `OPENAI_BASE_URL=http://gpu-sunucu:8000/v1`, `VLM_MODEL=<model>` |
+| İnternetsiz sahne demosu | `VLM_PROVIDER=mock`: **gerçek analiz yapmaz**, arayüzde "mock" olarak işaretlenir ve hiçbir zaman yedek olarak kullanılmaz |
+
+Windows'ta adreslerde `localhost` yerine `127.0.0.1` kullanın; `localhost` her çağrıya ~2 sn ekliyor (IPv6 denemesi).
+
+### Yanlış uyarıya ve kesintiye karşı önlemler
+
+- **Şemaya zorlanmış çıktı:** Ollama `format` ile model yalnızca geçerli tür/seviye/yön üretebilir.
+- **Modelin metni okunmaz:** Seslendirilen cümle, doğrulanmış tehlike listesinden sunucu kodunda kurulur. İstemi kopyalayan, şablon ya da bağlam sızdıran alanlar atılır.
+- **Canlı modda ardışık kare teyidi** (`backend/app/modules/vision/live_filter.py`): Yalnızca orta ve üstü, güveni ≥ 0,5 olan ve son 3 karenin en az 2'sinde görülen tehlikeler okunur ve haritaya girer. Kritik ve güveni ≥ 0,7 olanlar beklemeden okunur.
+- **Kuyruk birikmez:** GPU meşgulse canlı kare atlanır (503); istemci hemen sonrakini gönderir, sonuçlar hep güncel kalır. 7 sn'den eski sonuç okunmaz.
+- **Kesinti sesle bildirilir:** 2 ardışık hata ya da 10 sn boyunca sonuç gelmemesi durumunda "Canlı analiz şu an yapılamıyor, bastonunuzla kontrol edin" denir. Düzelince yine haber verilir.
+- **Soğuk başlangıç yok:** Servis açılışta modeli GPU'ya yükler ve `keep_alive` ile bellekte tutar. `/health` modelin yüklü olup olmadığını gösterir.
 
 ## Uçtan uca demo senaryosu
 
@@ -102,6 +117,7 @@ Resmi veri geldiğinde aynı biçimde yeni bir JSON dosyası koymak yeterlidir; 
 ## Bilinen sınırlar / sonraki adımlar
 
 - MVP'de kimlik doğrulama yok (kimlik = cihazda üretilen id). Panel uçları üretim öncesi yetkilendirilmelidir.
+- `qwen2.5vl:3b` küçük bir model: testte çiçekli çalı ve palmiye fotoğraflarında olmayan bir "yürüyen kişi" gördü. Bu tür düşük seviyeli tespitler canlı modda okunmaz, ancak tek çekimde okunabilir. Gerçek sokak görüntülerinden oluşan bir doğrulama setiyle ölçülmelidir.
 - Riskin konumu pusula yönü ve modelin mesafe tahminine dayanır; GPS hatası 5–15 m olabilir.
 - Kendi ince ayarlı modelimiz için `openai_compat` bağlantısı hazır; model ve metrikler eklenecek.
 - Mobil uygulama basit sekme yapısı kullanıyor; büyüdükçe Expo Router'a geçilebilir.
