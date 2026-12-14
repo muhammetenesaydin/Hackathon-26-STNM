@@ -1,15 +1,27 @@
 import React from "react";
-import { ScrollView, Text, View } from "react-native";
+import { View } from "react-native";
 import { api } from "../api/client";
+import type { Risk } from "../api/types";
 import LeafletMap from "../components/LeafletMap";
-import { BigButton, Card, colors, SevPill, styles } from "../components/ui";
+import { Button, Heading, ListRow, Screen, SeverityMark, T, TickFrame } from "../components/ui";
 import { vibrate } from "../services/haptics";
-import { spokenDistance } from "../services/geo";
+import { bearing, clockDirection, spokenDistance } from "../services/geo";
 import { say } from "../services/speech";
 import { useApp } from "../state/AppContext";
+import { useTheme } from "../theme/ThemeContext";
+import { SEV_TR, SPACE } from "../theme/tokens";
 
 export default function MapScreen() {
-  const { pos, nearby, profile, source } = useApp();
+  const { pos, nearby, profile, source, heading } = useApp();
+  const t = useTheme();
+
+  // Pusula varsa riskin yönü saat kadranıyla söylenir ("saat 2 yönünde"); yoksa yalnızca mesafe.
+  const clockOf = (r: Risk) =>
+    heading != null ? clockDirection(heading, bearing(pos.lat, pos.lng, r.lat, r.lng)) : null;
+  const describe = (r: Risk) => {
+    const c = clockOf(r);
+    return `${r.label}. ${SEV_TR[r.severity]} seviye. ${spokenDistance(r.distance_m ?? 0)} uzakta${c ? `, saat ${c} yönünde` : ""}. ${r.report_count} bildirim.`;
+  };
 
   const readNearby = () => {
     if (!nearby.length) return say("Yakınınızda bildirilmiş risk yok.", "low", { dedupeMs: 0 });
@@ -24,30 +36,71 @@ export default function MapScreen() {
     say("Bulunduğunuz yere engel bildirimi eklendi. Teşekkürler.", "low", { dedupeMs: 0 });
   };
 
+  const sourceText = source === "gps" ? "GPS" : source === "simulation" ? "simülasyon" : "demo konum, Erzincan merkez";
+
   return (
-    <View style={[styles.screen, { paddingBottom: 0 }]}>
-      <Text style={styles.h1} accessibilityRole="header">Ortak Risk Haritası</Text>
-      <Text style={styles.muted}>
-        Tüm kullanıcıların tespitleri canlı olarak burada · Konum: {source === "gps" ? "GPS" : source === "simulation" ? "simülasyon" : "demo (Erzincan merkez)"}
-      </Text>
-      <View style={{ flex: 1, minHeight: 260 }}>
-        <LeafletMap lat={pos.lat} lng={pos.lng} />
+    <Screen>
+      <Heading>Risk haritası</Heading>
+      <T v="body">{`Tüm kullanıcıların bildirdiği engeller. Konumunuz: ${sourceText}.`}</T>
+
+      <Button
+        label="Yakındakileri oku"
+        hint="En yakın üç riski mesafesiyle sesli okur"
+        variant="primary"
+        size="primary"
+        onPress={readNearby}
+      />
+      <Button
+        label="Burada engel var"
+        hint="Bulunduğunuz yere ortak haritada engel bildirimi ekler"
+        variant="secondary"
+        onPress={reportHere}
+      />
+
+      {/* Harita görseldir; aynı bilgi aşağıdaki listede metin olarak var */}
+      <TickFrame style={{ padding: 6 }}>
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ height: 260 }}
+        >
+          <LeafletMap lat={pos.lat} lng={pos.lng} />
+        </View>
+      </TickFrame>
+
+      <View>
+        <T v="title" accessibilityRole="header" style={{ marginBottom: SPACE.sm }}>
+          {nearby.length ? `Yakındaki riskler (${nearby.length})` : "Yakındaki riskler"}
+        </T>
+        {!nearby.length ? (
+          <T v="body">Yakınınızda bildirilmiş risk yok. Bir engel görürseniz yukarıdan bildirebilirsiniz.</T>
+        ) : (
+          nearby.map((r, i) => {
+            const c = clockOf(r);
+            return (
+              <ListRow
+                key={r.id}
+                last={i === nearby.length - 1}
+                a11yLabel={describe(r)}
+                hint="Bu riski sesli okur"
+                onPress={() => say(describe(r), "low", { dedupeMs: 0 })}
+              >
+                <View style={{ flex: 1, gap: SPACE.xs }}>
+                  <T v="lead" color={t.c.ink}>{r.label}</T>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: SPACE.lg, rowGap: SPACE.xs }}>
+                    <SeverityMark severity={r.severity} />
+                    <T v="body" color={t.c.ink} style={{ fontVariant: ["tabular-nums"] }}>
+                      {`${r.distance_m ?? 0}`}<T v="muted">{" m"}</T>
+                    </T>
+                    {c ? <T v="body" color={t.c.ink}>{`saat ${c} yönü`}</T> : null}
+                    <T v="muted" style={{ fontVariant: ["tabular-nums"] }}>{`${r.report_count} bildirim`}</T>
+                  </View>
+                </View>
+              </ListRow>
+            );
+          })
+        )}
       </View>
-      <View style={styles.row}>
-        <BigButton style={{ flex: 1 }} label="Yakındakileri oku" onPress={readNearby} />
-        <BigButton style={{ flex: 1 }} color="#b45309" label="Burada engel var" hint="Elle bildir" onPress={reportHere} />
-      </View>
-      <ScrollView style={{ maxHeight: 150 }} contentContainerStyle={{ gap: 6, paddingBottom: 12 }}>
-        {nearby.map((r) => (
-          <Card key={r.id} style={{ paddingVertical: 8 }}>
-            <View style={styles.row}>
-              <SevPill severity={r.severity} />
-              <Text style={[styles.text, { flex: 1 }]}>{r.label}</Text>
-              <Text style={{ color: colors.muted }}>{r.distance_m} m · {r.report_count}×</Text>
-            </View>
-          </Card>
-        ))}
-      </ScrollView>
-    </View>
+    </Screen>
   );
 }

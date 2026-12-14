@@ -1,10 +1,12 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Platform, View } from "react-native";
 import { api } from "../api/client";
 import type { Analysis } from "../api/types";
-import { BigButton, Card, colors, SevPill, styles } from "../components/ui";
+import { Banner, Button, ButtonRow, grow, Heading, ListRow, Rule, Screen, SeverityMark, StatusLine, T, TickFrame } from "../components/ui";
+import { announceStatus, useTheme } from "../theme/ThemeContext";
+import { SEV_TR, SPACE } from "../theme/tokens";
 import { LIVE_ANALYSIS_MS, WS_URL } from "../config";
 import { vibrate } from "../services/haptics";
 import { say, stopSpeech } from "../services/speech";
@@ -20,6 +22,11 @@ const MAPPABLE_TYPES = new Set([
 
 export default function VisionScreen() {
   const { profile, pos, heading, setMode } = useApp();
+  const t = useTheme();
+  // Uygulama sesiyle okunmayan sonuçlar ekran okuyucuya ayrıca iletilir (çift okuma olmasın)
+  const [spokenByApp, setSpokenByApp] = useState(true);
+  const autoReadRef = useRef(t.settings.autoRead);
+  autoReadRef.current = t.settings.autoRead;
   const [perm, requestPerm] = useCameraPermissions();
   const cam = useRef<CameraView>(null);
   const [busy, setBusy] = useState(false);
@@ -49,10 +56,14 @@ export default function VisionScreen() {
         ? `Ortak haritaya ${added} yeni risk eklendi${merged ? `, ${merged} mevcut bildirim güçlendirildi` : ""}.`
         : "",
     );
-    // Canlı modda da gelen Türkçe uyarıyı seslendir (aynı cümle 6 sn içinde tekrarlanmaz)
-    if (a.speech?.trim()) {
+    // Canlı modda da gelen Türkçe uyarıyı seslendir (aynı cümle 6 sn içinde tekrarlanmaz).
+    // "Otomatik oku" kapalıysa yalnızca yüksek ve kritik uyarılar seslendirilir.
+    const urgent = a.max_severity === "high" || a.max_severity === "critical";
+    const speak = Boolean(a.speech?.trim()) && (autoReadRef.current || urgent);
+    if (speak) {
       say(a.speech.trim(), a.max_severity, { dedupeMs: isLive ? 6000 : 0 });
     }
+    setSpokenByApp(speak);
     if (a.hazards.length) vibrate(a.max_severity);
   }
 
@@ -189,71 +200,148 @@ export default function VisionScreen() {
     await send(a.uri, isVideo ? "video" : "image", a.mimeType ?? undefined);
   }
 
-  if (!perm) return <View style={styles.screen} />;
-  return (
-    <ScrollView
-      style={{ flex: 1 }}
-      contentContainerStyle={styles.scrollScreen}
-      showsVerticalScrollIndicator
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={styles.h1} accessibilityRole="header">Çevre Analizi</Text>
-      <View style={{ height: 220, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" }}>
-        {perm.granted ? (
-          <CameraView ref={cam} style={{ flex: 1 }} facing="back" />
-        ) : (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}>
-            <BigButton label="Kamera izni ver" onPress={requestPerm} />
-          </View>
-        )}
-      </View>
+  function replay() {
+    if (!result?.speech?.trim()) return;
+    stopSpeech();
+    say(result.speech.trim(), result.max_severity, { dedupeMs: 0 });
+  }
 
-      <BigButton
+  const statusText = busy && !live ? "Analiz ediliyor, kamerayı sabit tutun." : liveStatus;
+  useEffect(() => { announceStatus(statusText, t.screenReader); }, [statusText]);
+  useEffect(() => { if (error) announceStatus(error, t.screenReader); }, [error]);
+  useEffect(() => {
+    if (result && !spokenByApp) announceStatus(`${SEV_TR[result.max_severity]} seviye. ${result.speech}`, t.screenReader);
+  }, [result, spokenByApp]);
+
+  if (!perm) return <View style={{ flex: 1, backgroundColor: t.c.paper }} />;
+
+  const mapped = result ? result.hazards.filter((h) => MAPPABLE_TYPES.has(h.type)) : [];
+  const critical = result?.max_severity === "critical";
+  return (
+    <Screen>
+      <Heading>Çevre analizi</Heading>
+
+      {/* Kamera önizlemesi görseldir; ekran okuyucu odağını meşgul etmez */}
+      <TickFrame color={live ? t.c.accent : undefined} style={{ padding: 6 }}>
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ height: 210, backgroundColor: t.c.paper2, overflow: "hidden", borderRadius: 2 }}
+        >
+          {perm.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing="back" /> : null}
+        </View>
+      </TickFrame>
+
+      {!perm.granted ? (
+        <Button
+          label="Kamera izni ver"
+          hint="Çevre analizi için kameraya erişim ister"
+          variant="primary"
+          size="primary"
+          onPress={requestPerm}
+        />
+      ) : null}
+
+      <Button
         label={busy && !live ? "Analiz ediliyor…" : "Önümde ne var?"}
-        hint="Tek fotoğraf çekip sesli uyarı verir"
+        hint="Tek fotoğraf çeker, sonucu sesli okur"
+        sub={busy && !live ? undefined : "Tek fotoğraf çeker, sesli okur"}
+        variant="primary"
+        size="primary"
+        busy={busy && !live}
         disabled={!perm.granted || busy || live}
         onPress={() => snap("image")}
       />
-      <View style={styles.row}>
-        <BigButton
-          style={{ flex: 1 }}
-          color={live ? "#dc2626" : "#0f9d58"}
-          label={live ? "Canlıyı durdur" : "Canlı mod"}
-          hint={`${LIVE_ANALYSIS_MS / 1000} sn'de bir analiz`}
+      <ButtonRow>
+        <Button
+          role="switch"
+          checked={live}
+          label={live ? "Canlı modu durdur" : "Canlı mod"}
+          a11yLabel="Canlı mod"
+          hint={`Açıkken ${LIVE_ANALYSIS_MS / 1000} saniyede bir analiz eder ve uyarıları okur`}
+          variant={live ? "dangerLine" : "secondary"}
           disabled={!perm.granted}
           onPress={() => setLive((v) => !v)}
+          style={grow}
         />
-        <BigButton style={{ flex: 1 }} color="#475569" label="Video / Foto" hint="Galeriden yükle" disabled={busy} onPress={pickMedia} />
-      </View>
+        <Button
+          label="Galeriden yükle"
+          hint="Fotoğraf veya video seçip analiz ettirir"
+          variant="secondary"
+          disabled={busy}
+          onPress={pickMedia}
+          style={grow}
+        />
+      </ButtonRow>
 
-      {busy ? <ActivityIndicator color={colors.text} /> : null}
-      {liveStatus ? <Text style={[styles.muted, { color: "#86efac" }]}>{liveStatus}</Text> : null}
-      {error ? <Card><Text style={[styles.text, { color: "#fca5a5" }]}>{error}</Text></Card> : null}
+      {busy && !live ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.md }}>
+          <ActivityIndicator color={t.c.accent} />
+          <StatusLine text={statusText} />
+        </View>
+      ) : live ? (
+        <StatusLine text={liveStatus || "Canlı mod açık."} tone={liveStatus.includes("bağlı") ? "live" : "warn"} />
+      ) : null}
+      {error ? <StatusLine text={error} tone="error" /> : null}
 
       {result ? (
-        <Card>
-          <View style={styles.row}>
-            <SevPill severity={result.max_severity} />
-            <Text style={styles.muted}>{result.provider}/{result.model} · {result.latency_ms} ms</Text>
-          </View>
-          <Text style={[styles.text, { fontWeight: "700" }]} accessibilityLiveRegion="polite">{result.speech}</Text>
-          {result.summary ? <Text style={styles.muted}>{result.summary}</Text> : null}
-          {result.hazards
-            .filter((h) => MAPPABLE_TYPES.has(h.type))
-            .map((h, i) => (
-              <View key={i} style={[styles.row, { marginTop: 4 }]}>
-                <SevPill severity={h.severity} />
-                <Text style={[styles.text, { flex: 1 }]}>
-                  {h.label} {DIR_TR[h.direction]}{h.distance_m ? ` · ~${Math.round(h.distance_m)} m` : ""} · %{Math.round(h.confidence * 100)}
-                </Text>
-              </View>
-            ))}
-          {mappedInfo ? <Text style={[styles.muted, { color: "#86efac" }]}>{mappedInfo}</Text> : null}
-          {result.provider === "mock" ? (
-            <Text style={[styles.muted, { color: "#fcd34d" }]}>Uyarı: Demo (mock) sağlayıcı — gerçek görüntü analizi değil.</Text>
+        <View style={{ gap: SPACE.lg }}>
+          {critical ? (
+            <Banner tone="critical" title="Kritik tehlike" detail={result.speech} />
           ) : null}
-        </Card>
+
+          <TickFrame color={t.c.sev[result.max_severity]} style={{ padding: SPACE.lg, gap: SPACE.md }}>
+            <View accessible accessibilityLabel={`Tehlike seviyesi: ${SEV_TR[result.max_severity]}`}>
+              <T v="muted">Tehlike seviyesi</T>
+              <SeverityMark severity={result.max_severity} size="lg" />
+            </View>
+            {!critical ? (
+              <T v="lead" accessibilityLiveRegion={spokenByApp ? undefined : "polite"}>{result.speech}</T>
+            ) : null}
+          </TickFrame>
+
+          <ButtonRow>
+            <Button label="Tekrar dinle" hint="Son sonucu baştan okur" variant="secondary" onPress={replay} style={grow} />
+            <Button label="Sesi durdur" hint="Şu an okunan uyarıyı keser" variant="secondary" onPress={stopSpeech} style={grow} />
+          </ButtonRow>
+
+          {mapped.length ? (
+            <View>
+              <T v="title" accessibilityRole="header" style={{ marginBottom: SPACE.sm }}>Bulunanlar</T>
+              {mapped.map((h, i) => {
+                const dir = DIR_TR[h.direction] || "";
+                const dist = h.distance_m ? `yaklaşık ${Math.round(h.distance_m)} metre` : "";
+                const a11y = [h.label, SEV_TR[h.severity] + " seviye", dir, dist, `güven yüzde ${Math.round(h.confidence * 100)}`].filter(Boolean).join(", ");
+                return (
+                  <ListRow key={i} last={i === mapped.length - 1}>
+                    <View accessible accessibilityLabel={a11y} style={{ flex: 1, gap: SPACE.xs }}>
+                      <T v="lead" color={t.c.ink}>{h.label}</T>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: SPACE.lg, rowGap: SPACE.xs }}>
+                        <SeverityMark severity={h.severity} />
+                        {dir ? <T v="body" color={t.c.ink}>{dir}</T> : null}
+                        {h.distance_m ? (
+                          <T v="body" color={t.c.ink} style={{ fontVariant: ["tabular-nums"] }}>
+                            {`~${Math.round(h.distance_m)}`}<T v="muted">{" m"}</T>
+                          </T>
+                        ) : null}
+                        <T v="muted" style={{ fontVariant: ["tabular-nums"] }}>{`güven %${Math.round(h.confidence * 100)}`}</T>
+                      </View>
+                    </View>
+                  </ListRow>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {result.summary ? <T v="body">{result.summary}</T> : null}
+          {mappedInfo ? <T v="body" color={t.c.accent}>{mappedInfo}</T> : null}
+          {result.provider === "mock" ? (
+            <T v="body" color={t.c.sev.medium}>Demo sağlayıcı: bu gerçek bir görüntü analizi değil.</T>
+          ) : null}
+          <Rule />
+          <T v="muted" style={{ fontVariant: ["tabular-nums"] }}>{`${result.provider}/${result.model}, ${result.latency_ms} ms`}</T>
+        </View>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }

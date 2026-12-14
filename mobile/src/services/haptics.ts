@@ -17,7 +17,13 @@ const WEB_PATTERNS: Record<VibrationKind, number[]> = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Kullanıcı ayarı: titreşim kapatılabilir; kritik uyarı, iniş ve SOS titreşimleri her zaman çalışır. */
+const ALWAYS_ON: ReadonlySet<VibrationKind> = new Set<VibrationKind>(["critical", "stop", "sos"]);
+let hapticsEnabled = true;
+export function setHapticsEnabled(on: boolean) { hapticsEnabled = on; }
+
 export async function vibrate(kind: VibrationKind) {
+  if (!hapticsEnabled && !ALWAYS_ON.has(kind)) return;
   if (Platform.OS === "web") {
     (navigator as any).vibrate?.(WEB_PATTERNS[kind]);
     return;

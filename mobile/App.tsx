@@ -1,50 +1,98 @@
 import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
-import { colors } from "./src/components/ui";
+import { Pressable, SafeAreaView, Text, View } from "react-native";
+import { Glyph, GlyphName } from "./src/components/Glyph";
+import { Button, T } from "./src/components/ui";
 import MapScreen from "./src/screens/MapScreen";
+import SettingsScreen from "./src/screens/SettingsScreen";
 import SosScreen from "./src/screens/SosScreen";
 import TransitScreen from "./src/screens/TransitScreen";
 import VisionScreen from "./src/screens/VisionScreen";
 import { AppProvider, useApp } from "./src/state/AppContext";
+import { ThemeProvider, useTheme } from "./src/theme/ThemeContext";
+import { SPACE } from "./src/theme/tokens";
 
-const TABS = [
-  { key: "vision", label: "Çevre", icon: "👁", Screen: VisionScreen },
-  { key: "map", label: "Harita", icon: "🗺", Screen: MapScreen },
-  { key: "transit", label: "Otobüs", icon: "🚌", Screen: TransitScreen },
-  { key: "sos", label: "SOS", icon: "🆘", Screen: SosScreen },
-] as const;
+const TABS: readonly { key: "vision" | "map" | "transit" | "sos"; label: string; a11y: string; glyph: GlyphName; Screen: React.ComponentType }[] = [
+  { key: "vision", label: "Çevre", a11y: "Çevre analizi", glyph: "scan", Screen: VisionScreen },
+  { key: "map", label: "Harita", a11y: "Risk haritası", glyph: "map", Screen: MapScreen },
+  { key: "transit", label: "Otobüs", a11y: "Otobüs asistanı", glyph: "bus", Screen: TransitScreen },
+  { key: "sos", label: "SOS", a11y: "Acil yardım, SOS", glyph: "sos", Screen: SosScreen },
+];
+
+const SOURCE_TR = { gps: "GPS", simulation: "Simülasyon", demo: "Demo konum" } as const;
 
 function Shell() {
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("vision");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const { online, source } = useApp();
-  const Active = TABS.find((t) => t.key === tab)!.Screen;
+  const t = useTheme();
+  const Active = TABS.find((x) => x.key === tab)!.Screen;
+  const statusA11y = `${online ? "Sunucu bağlı" : "Sunucuya ulaşılamıyor"}. Konum: ${SOURCE_TR[source]}.`;
+
   return (
-    <SafeAreaView style={s.root}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.c.paper }}>
       <StatusBar style="light" />
-      <View style={s.top}>
-        <Text style={s.brand}>YolGözü</Text>
-        <Text style={[s.badge, { color: online ? "#86efac" : "#fca5a5" }]}>
-          {online ? "● Bağlı" : "● Sunucuya ulaşılamıyor"} · {source === "gps" ? "GPS" : source === "simulation" ? "Simülasyon" : "Demo konum"}
-        </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: SPACE.sm, borderBottomWidth: 1, borderBottomColor: t.c.rule }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text accessibilityRole="header" style={{ color: t.c.ink, fontSize: t.type.title, fontWeight: t.weight.display, letterSpacing: -0.4 }}>
+            YolGözü
+          </Text>
+          <View accessible accessibilityLabel={statusA11y} accessibilityLiveRegion="polite" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: SPACE.md }}>
+            <T v="small" color={online ? t.c.accent : t.c.sev.critical} style={{ fontWeight: t.weight.strong }}>
+              {online ? "Bağlı" : "Sunucuya ulaşılamıyor"}
+            </T>
+            <T v="small">{`Konum: ${SOURCE_TR[source]}`}</T>
+          </View>
+        </View>
+        <Button
+          label={settingsOpen ? "Kapat" : "Ayarlar"}
+          a11yLabel={settingsOpen ? "Ayarları kapat" : "Erişilebilirlik ayarları"}
+          size="min"
+          variant="secondary"
+          onPress={() => setSettingsOpen((v) => !v)}
+        />
       </View>
+
       <View style={{ flex: 1 }}>
-        <Active />
+        {settingsOpen ? <SettingsScreen onClose={() => setSettingsOpen(false)} /> : <Active />}
       </View>
-      <View style={s.tabs} accessibilityRole="tablist">
-        {TABS.map((t) => (
-          <Pressable
-            key={t.key}
-            accessibilityRole="tab"
-            accessibilityLabel={t.label}
-            accessibilityState={{ selected: tab === t.key }}
-            onPress={() => setTab(t.key)}
-            style={[s.tab, tab === t.key && s.tabOn, t.key === "sos" && { backgroundColor: tab === "sos" ? "#dc2626" : "#3b0d0d" }]}
-          >
-            <Text style={s.tabIcon}>{t.icon}</Text>
-            <Text style={s.tabText}>{t.label}</Text>
-          </Pressable>
-        ))}
+
+      <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: SPACE.sm, paddingHorizontal: SPACE.sm, paddingTop: SPACE.sm, paddingBottom: SPACE.sm, borderTopWidth: 1, borderTopColor: t.c.rule2, backgroundColor: t.c.paper }}>
+        {TABS.map((x) => {
+          const on = tab === x.key && !settingsOpen;
+          const isSos = x.key === "sos";
+          const signal = isSos ? t.c.danger : t.c.accent;
+          const fg = on ? t.c.ink : isSos ? t.c.danger : t.c.muted;
+          return (
+            <Pressable
+              key={x.key}
+              accessible
+              accessibilityRole="tab"
+              accessibilityLabel={x.a11y}
+              accessibilityState={{ selected: on }}
+              onPress={() => { setSettingsOpen(false); setTab(x.key); }}
+              style={(st: any) => [
+                {
+                  flex: 1,
+                  minHeight: 64,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 4,
+                  paddingVertical: SPACE.sm,
+                  borderTopWidth: 3,
+                  borderTopColor: on ? signal : "transparent",
+                  backgroundColor: st.pressed || on ? t.c.paper3 : "transparent",
+                },
+                st.focused ? ({ outlineColor: t.c.focus, outlineWidth: 3, outlineStyle: "solid" } as any) : null,
+              ]}
+            >
+              <Glyph name={x.glyph} color={on ? signal : fg} />
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: fg, fontSize: t.type.small, fontWeight: on ? t.weight.strong : t.weight.body }}>
+                {x.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
     </SafeAreaView>
   );
@@ -52,20 +100,10 @@ function Shell() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <Shell />
-    </AppProvider>
+    <ThemeProvider>
+      <AppProvider>
+        <Shell />
+      </AppProvider>
+    </ThemeProvider>
   );
 }
-
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 12 },
-  brand: { color: colors.text, fontSize: 18, fontWeight: "900", letterSpacing: 0.5 },
-  badge: { fontSize: 12 },
-  tabs: { flexDirection: "row", gap: 6, padding: 6, borderTopWidth: 1, borderTopColor: colors.line },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: 12, backgroundColor: colors.card },
-  tabOn: { backgroundColor: colors.brand },
-  tabIcon: { fontSize: 19 },
-  tabText: { color: colors.text, fontWeight: "700", fontSize: 12 },
-});

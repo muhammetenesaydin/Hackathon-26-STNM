@@ -84,4 +84,4 @@ export default function LeafletMap({
   return <NativeWebView ref={webRef} style={styles.box} source={{ uri: src }} onLoadEnd={syncNow} originWhitelist={["*"]} />;
 }
 
-const styles = StyleSheet.create({ box: { flex: 1, borderRadius: 14, overflow: "hidden" } });
+const styles = StyleSheet.create({ box: { flex: 1, borderRadius: 2, overflow: "hidden" } });

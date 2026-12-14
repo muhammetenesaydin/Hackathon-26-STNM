@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Image, Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, Linking, View } from "react-native";
 import { api } from "../api/client";
 import type { Line, LineSummary, Progress, Stop } from "../api/types";
 import LeafletMap from "../components/LeafletMap";
-import { BigButton, Card, colors, styles } from "../components/ui";
+import { Banner, Button, ButtonRow, Field, grow, Heading, ListRow, Readout, Rule, Screen, StatusLine, T, TickFrame } from "../components/ui";
+import { useTheme } from "../theme/ThemeContext";
+import { SPACE } from "../theme/tokens";
 import { distanceM, pointAlong, spokenDistance } from "../services/geo";
 import { vibrate, type VibrationKind } from "../services/haptics";
 import { say } from "../services/speech";
@@ -17,7 +19,7 @@ const MAX_GPS_ACCURACY_M = 100;
 type JourneyMode = "board" | "alight" | null;
 
 function stopLabel(stop: Stop) {
-  return stop.landmark ? `${stop.name} · ${stop.landmark}` : stop.name;
+  return stop.landmark ? `${stop.name}, ${stop.landmark}` : stop.name;
 }
 
 /** Kullanıcının konumuna güzergâh üzerindeki en yakın mesafeyi (başlangıçtan metre) bulur. */
@@ -39,6 +41,7 @@ function closestDistAlongShape(shape: [number, number][], lat: number, lng: numb
 
 export default function TransitScreen() {
   const { pos, source, setSimulated, setMode } = useApp();
+  const t = useTheme();
   const [journeyMode, setJourneyMode] = useState<JourneyMode>(null);
   const [lines, setLines] = useState<LineSummary[]>([]);
   const [line, setLine] = useState<Line | null>(null);
@@ -369,33 +372,52 @@ export default function TransitScreen() {
     setJourneyMode(null);
   }
 
+  const gpsText = source === "gps" ? "GPS hazır" : source === "simulation" ? "Simülasyon çalışıyor" : "GPS bekleniyor, şu an demo konum";
+  const gpsTone = source === "gps" ? "live" : source === "simulation" ? "warn" : "muted";
+
+  /** Harita görseldir; bilgiler ekranda metin olarak da var. */
+  const mapBox = (h: number, node: React.ReactNode) => (
+    <TickFrame style={{ padding: 6 }}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: h }}>
+        {node}
+      </View>
+    </TickFrame>
+  );
+
   // ─────────────────────────────────────────────
   //  1. BAŞLANGIÇ SEÇİMİ: BİNECEĞİM / İNECEĞİM
   // ─────────────────────────────────────────────
   if (!journeyMode) {
     return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollScreen}>
-        <Text style={styles.h1} accessibilityRole="header">Otobüs Asistanı</Text>
-        <Text style={styles.muted}>Ne yapmak istiyorsunuz?</Text>
-        <BigButton
-          color="#0f9d58"
-          label="🚌 Otobüse Bineceğim"
-          hint="Beklediğim durağa otobüs ne zaman gelecek?"
+      <Screen>
+        <Heading>Otobüs asistanı</Heading>
+        <StatusLine text={`Konum: ${gpsText}`} tone={gpsTone} />
+        <T v="lead">Ne yapmak istiyorsunuz?</T>
+        <Button
+          variant="primary"
+          size="primary"
+          label="Otobüse bineceğim"
+          hint="Bineceğiniz otobüs konumunuza yaklaşınca sesli ve titreşimli haber verir"
+          sub="Otobüs yaklaşınca haber verir"
           onPress={() => {
             setJourneyMode("board");
             say("Otobüse bineceğim seçildi. Bineceğiniz otobüs numarasını yazın veya listeden seçin.", "low", { dedupeMs: 0 });
           }}
+          style={{ minHeight: 88 }}
         />
-        <BigButton
-          color={colors.brand}
-          label="🛑 Otobüsten İneceğim"
-          hint="İneceğim durağa yaklaşınca sesli ve titreşimli uyar"
+        <Button
+          variant="secondary"
+          size="primary"
+          label="Otobüsten ineceğim"
+          hint="İneceğiniz durağa yaklaşınca sesli ve titreşimli uyarır"
+          sub="Durağınıza yaklaşınca uyarır"
           onPress={() => {
             setJourneyMode("alight");
             say("Otobüsten ineceğim seçildi. Bindiğiniz hattı seçin.", "low", { dedupeMs: 0 });
           }}
+          style={{ minHeight: 88 }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -404,42 +426,50 @@ export default function TransitScreen() {
   // ─────────────────────────────────────────────
   if (!line) {
     return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollScreen} keyboardShouldPersistTaps="handled">
-        <View style={styles.row}>
-          <Text style={[styles.h1, { flex: 1 }]} accessibilityRole="header">
-            {journeyMode === "board" ? "Otobüse Bineceğim" : "Otobüsten İneceğim"}
-          </Text>
-          <BigButton style={{ minHeight: 40, paddingVertical: 6 }} color="#475569" label="← Geri" onPress={returnToModeMenu} />
+      <Screen keyboard>
+        <View style={{ alignItems: "flex-start" }}>
+          <Button label="Geri" a11yLabel="Geri, işlem seçimine dön" size="min" variant="quiet" onPress={returnToModeMenu} />
         </View>
-        <Text style={styles.muted}>
+        <Heading>{journeyMode === "board" ? "Otobüse bineceğim" : "Otobüsten ineceğim"}</Heading>
+        <T v="body">
           {journeyMode === "board"
-            ? "Beklediğiniz durak konumunuzdan alınacak. Bineceğiniz otobüs numarasını yazın veya seçin:"
-            : "Bindiğiniz hattı seçin:"}
-        </Text>
-        {error ? <Text style={[styles.text, { color: "#fca5a5" }]} accessibilityLiveRegion="polite">{error}</Text> : null}
+            ? "Beklediğiniz yer konumunuzdan alınır. Otobüs numarasını yazın veya listeden seçin."
+            : "Bindiğiniz hattı seçin."}
+        </T>
+        {error ? <StatusLine text={error} tone="error" /> : null}
 
         {journeyMode === "board" ? (
-          <Card>
-            <Text style={[styles.text, { fontWeight: "700" }]}>Bineceğiniz otobüs numarası</Text>
-            <View style={styles.row}>
-              <TextInput
-                accessibilityLabel="Otobüs numarası"
-                value={busQuery}
-                onChangeText={setBusQuery}
-                onSubmitEditing={selectBusByNumber}
-                placeholder="Örn: D1, 1, 2..."
-                placeholderTextColor={colors.muted}
-                style={{ flex: 1, minHeight: 46, borderWidth: 1, borderColor: colors.line, borderRadius: 10, paddingHorizontal: 12, color: colors.text }}
-              />
-              <BigButton color="#0f9d58" label="Seç" onPress={selectBusByNumber} />
-            </View>
-          </Card>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: SPACE.md }}>
+            <Field
+              inline
+              label="Otobüs numarası"
+              value={busQuery}
+              onChangeText={setBusQuery}
+              onSubmitEditing={selectBusByNumber}
+              placeholder="Örneğin D1"
+              autoCapitalize="characters"
+              returnKeyType="search"
+            />
+            <Button variant="primary" label="Seç" a11yLabel="Bu numaralı otobüsü seç" onPress={selectBusByNumber} />
+          </View>
         ) : null}
 
-        {lines.map((item) => (
-          <BigButton key={item.id} label={item.ref} hint={item.name} onPress={() => chooseLine(item.id)} />
-        ))}
-      </ScrollView>
+        <View>
+          <T v="title" accessibilityRole="header" style={{ marginBottom: SPACE.sm }}>Hatlar</T>
+          {lines.map((item, i) => (
+            <ListRow
+              key={item.id}
+              last={i === lines.length - 1}
+              a11yLabel={`${item.ref} hattı, ${item.name}`}
+              hint={journeyMode === "board" ? "Bu otobüsü takip etmeye başlar" : "Bu hattın duraklarını açar"}
+              onPress={() => chooseLine(item.id)}
+            >
+              <T v="display" color={t.c.ink} style={{ minWidth: 64, fontVariant: ["tabular-nums"] }}>{item.ref}</T>
+              <T v="body" style={{ flex: 1 }}>{item.name}</T>
+            </ListRow>
+          ))}
+        </View>
+      </Screen>
     );
   }
 
@@ -447,51 +477,44 @@ export default function TransitScreen() {
   //  3A. OTOBÜSE BİNECEĞİM — KONUMA GÖRE TAKİP EKRANI
   // ─────────────────────────────────────────────
   if (journeyMode === "board") {
-    const personPoint = waitPos ?? pos;
     const etaSec = busRemainingM != null ? Math.max(0, Math.round(busRemainingM / 8)) : null;
+    const etaText = etaSec != null && etaSec > 0 ? (etaSec < 60 ? `yaklaşık ${etaSec} saniye` : `yaklaşık ${Math.ceil(etaSec / 60)} dakika`) : "";
     return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollScreen} keyboardShouldPersistTaps="handled">
-        <View style={styles.row}>
-          <Text style={[styles.h1, { flex: 1 }]} accessibilityRole="header">🚌 {line.ref} Bekleniyor</Text>
-          <BigButton style={{ minHeight: 40, paddingVertical: 6 }} color="#475569" label="Hat değiştir" onPress={returnToLines} />
+      <Screen keyboard>
+        <View style={{ alignItems: "flex-start" }}>
+          <Button label="Hat değiştir" a11yLabel="Hat değiştir, hat listesine dön" size="min" variant="quiet" onPress={returnToLines} />
         </View>
-        {error ? <Text style={[styles.text, { color: "#fca5a5" }]} accessibilityLiveRegion="polite">{error}</Text> : null}
+        <Heading>{`${line.ref} bekleniyor`}</Heading>
+        <StatusLine text={`Konum: ${gpsText}. Durak seçmeniz gerekmez.`} tone={gpsTone} />
+        {error ? <StatusLine text={error} tone="error" /> : null}
+
+        {busArrived ? (
+          <Banner tone="found" title="Otobüs geldi, şimdi binin" detail={`${line.ref} konumunuzda.`} />
+        ) : tracking && busRemainingM != null && busRemainingM <= 280 ? (
+          <Banner tone="medium" title="Otobüs yaklaşıyor" detail="Durağın önüne çıkın ve el kaldırın." />
+        ) : null}
+
+        {busRemainingM != null ? (
+          <TickFrame style={{ padding: SPACE.lg, gap: SPACE.xs }}>
+            <Readout label={`${line.ref} otobüsüne kalan mesafe`} value={String(busRemainingM)} unit="m" />
+            {etaText ? <T v="body" color={t.c.ink}>{etaText}</T> : null}
+          </TickFrame>
+        ) : null}
 
         {tracking ? (
-          <BigButton color="#dc2626" label="Takibi durdur" onPress={() => stop()} />
+          <Button variant="dangerLine" size="primary" label="Takibi durdur" onPress={() => stop()} />
         ) : (
-          <BigButton
-            color="#0f9d58"
+          <Button
+            variant="primary"
+            size="primary"
             label="Tekrar takip et"
-            hint={`${line.ref} konumunuza yaklaşırken ses + güçlü titreşim`}
+            hint={`${line.ref} konumunuza yaklaşırken sesli ve güçlü titreşimli uyarır`}
             onPress={() => start(true)}
           />
         )}
 
-        <Card>
-          <Text style={[styles.text, { fontWeight: "700" }]}>
-            Konumunuz aktif ({source === "gps" ? "GPS" : "Konum"}) · Durak seçimi gerekmez
-          </Text>
-          {busRemainingM != null ? (
-            <Text style={[styles.text, { fontWeight: "700", color: "#93c5fd" }]}>
-              {line.ref} otobüsüne kalan mesafe: {spokenDistance(busRemainingM)}
-              {etaSec != null && etaSec > 0 ? ` (~${etaSec < 60 ? `${etaSec} sn` : `${Math.ceil(etaSec / 60)} dk`})` : ""}
-            </Text>
-          ) : null}
-
-          {busArrived ? (
-            <View style={{ backgroundColor: "#16a34a", borderRadius: 10, padding: 10 }}>
-              <Text style={[styles.text, { fontWeight: "800", color: "#fff" }]}>OTOBÜS KONUMUNUZA GELDİ — ŞİMDİ BİNİN!</Text>
-            </View>
-          ) : tracking && busRemainingM != null && busRemainingM <= 280 ? (
-            <View style={{ backgroundColor: "#d97706", borderRadius: 10, padding: 10 }}>
-              <Text style={[styles.text, { fontWeight: "800", color: "#fff" }]}>OTOBÜS YAKLAŞIYOR — HAZIRLANIN / EL KALDIRIN</Text>
-            </View>
-          ) : null}
-        </Card>
-
-        {line.shape.length >= 2 && waitPos ? (
-          <View style={{ height: 260 }}>
+        {line.shape.length >= 2 && waitPos
+          ? mapBox(260, (
             <LeafletMap
               lat={waitPos.lat}
               lng={waitPos.lng}
@@ -500,9 +523,9 @@ export default function TransitScreen() {
               line={line.id}
               personLabel="Beklediğiniz yer"
             />
-          </View>
-        ) : null}
-      </ScrollView>
+          ))
+          : null}
+      </Screen>
     );
   }
 
@@ -511,133 +534,173 @@ export default function TransitScreen() {
   // ─────────────────────────────────────────────
   if (line.tracking_available === false && line.route_image_url) {
     return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollScreen}>
-        <Text style={styles.h1} accessibilityRole="header">{line.name}</Text>
-        <Text style={styles.text}>{line.data_note}</Text>
+      <Screen>
+        <Heading>{line.name}</Heading>
+        <T v="body">{line.data_note}</T>
         {line.published_stops?.length ? (
-          <Text style={styles.text}>Tarifedeki duraklar: {line.published_stops.join(", ")}.</Text>
+          <T v="body" color={t.c.ink}>{`Tarifedeki duraklar: ${line.published_stops.join(", ")}.`}</T>
         ) : null}
-        <Image
-          accessibilityLabel={`${line.ref} hattı güzergâh krokisi`}
-          source={{ uri: line.route_image_url }}
-          style={{ width: "100%", aspectRatio: 1.35 }}
-          resizeMode="contain"
-          onError={() => setError("Güzergâh görseli yüklenemedi. Kaynak sayfadan açabilirsiniz.")}
-        />
-        {error ? <Text style={styles.text} accessibilityLiveRegion="polite">{error}</Text> : null}
-        {line.source_url ? <BigButton label="Hat haritasının kaynağını aç" onPress={() => openSource(line.source_url)} /> : null}
-        {line.stop_source_url ? <BigButton label="Durak tarifesinin kaynağını aç" onPress={() => openSource(line.stop_source_url)} /> : null}
-        <BigButton label="Hat listesine dön" onPress={returnToLines} />
-      </ScrollView>
+        <TickFrame style={{ padding: 6 }}>
+          <Image
+            accessibilityLabel={`${line.ref} hattı güzergâh krokisi`}
+            source={{ uri: line.route_image_url }}
+            style={{ width: "100%", aspectRatio: 1.35, backgroundColor: t.c.paper2 }}
+            resizeMode="contain"
+            onError={() => setError("Güzergâh görseli yüklenemedi. Kaynak sayfadan açabilirsiniz.")}
+          />
+        </TickFrame>
+        {error ? <StatusLine text={error} tone="error" /> : null}
+        {line.source_url ? <Button role="link" label="Hat haritasının kaynağını aç" onPress={() => openSource(line.source_url)} /> : null}
+        {line.stop_source_url ? <Button role="link" label="Durak tarifesinin kaynağını aç" onPress={() => openSource(line.stop_source_url)} /> : null}
+        <Button variant="quiet" label="Hat listesine dön" onPress={returnToLines} />
+      </Screen>
     );
   }
 
   const gpsEnabled = Boolean(line.verified || line.estimated);
   const directDistance = prog?.target?.direct_m;
+  const onTarget = tracking && target && prog?.target?.id === target.id;
+  const arrivedNow = onTarget && (
+    (line.estimated && (prog!.near_estimated_target || (directDistance ?? Infinity) <= 100)) || (!line.estimated && prog!.arrived)
+  );
+  const approachingNow = onTarget && !arrivedNow && (
+    (line.estimated && (directDistance ?? Infinity) <= 280) || (!line.estimated && (prog!.target!.remaining_m ?? Infinity) <= 300)
+  );
+  const remainingShown = onTarget && (line.estimated ? directDistance != null : prog!.target!.remaining_m != null);
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollScreen} keyboardShouldPersistTaps="handled">
-      <View style={styles.row}>
-        <Text style={[styles.h1, { flex: 1 }]} accessibilityRole="header">{line.ref} · {line.name}</Text>
-        {!tracking ? <BigButton style={{ minHeight: 40, paddingVertical: 6 }} color="#475569" label="Hat değiştir" onPress={returnToLines} /> : null}
+    <Screen keyboard>
+      {!tracking ? (
+        <View style={{ alignItems: "flex-start" }}>
+          <Button label="Hat değiştir" a11yLabel="Hat değiştir, hat listesine dön" size="min" variant="quiet" onPress={returnToLines} />
+        </View>
+      ) : null}
+      <View accessible accessibilityRole="header" accessibilityLabel={`${line.ref} hattı, ${line.name}`} style={{ gap: 2 }}>
+        <T v="statement" style={{ fontVariant: ["tabular-nums"] }}>{line.ref}</T>
+        <T v="lead">{line.name}</T>
       </View>
-      {line.estimated ? <Text style={styles.muted}>{line.data_note}</Text>
-        : !line.verified ? <Text style={styles.muted}>Demo hattı · simülasyon</Text> : null}
-      {error ? <Text style={styles.text} accessibilityLiveRegion="polite">{error}</Text> : null}
+      <StatusLine
+        text={tracking ? (sim ? "Takip: simülasyon" : `Takip: GPS. ${gpsText}`) : `Konum: ${gpsText}`}
+        tone={tracking ? (sim ? "warn" : "live") : gpsTone}
+      />
+      {line.estimated ? <T v="muted">{line.data_note}</T>
+        : !line.verified ? <T v="muted">Demo hattı, yalnızca simülasyon.</T> : null}
+      {error ? <StatusLine text={error} tone="error" /> : null}
 
-      {tracking ? <BigButton color="#dc2626" label="Takibi durdur" onPress={() => stop()} /> : (
-        <View style={styles.row}>
+      {arrivedNow ? (
+        <Banner tone="critical" title="İneceğiniz durak, şimdi inin" detail={target ? stopLabel(target) : undefined} />
+      ) : approachingNow ? (
+        <Banner tone="medium" title="İneceğiniz durak yaklaşıyor" detail="Düğmeye basın ve kapıya yönelin." />
+      ) : null}
+
+      {tracking ? (
+        <Button variant="dangerLine" size="primary" label="Takibi durdur" onPress={() => stop()} />
+      ) : (
+        <ButtonRow>
           {gpsEnabled ? (
-            <BigButton style={{ flex: 1 }} label="GPS takibini başlat" hint={source === "gps" ? "Hedef daha sonra da seçilebilir" : "Telefon konumu bekleniyor"} disabled={source !== "gps"} onPress={() => start(false)} />
+            <Button
+              style={grow}
+              variant="primary"
+              label="GPS ile takip et"
+              hint={source === "gps" ? "Gerçek konumunuzla takip eder. Hedefi sonra da seçebilirsiniz" : "Telefon konumu bekleniyor"}
+              disabled={source !== "gps"}
+              onPress={() => start(false)}
+            />
           ) : null}
-          <BigButton
-            style={{ flex: 1 }}
-            color="#7c3aed"
-            label="Simülasyon"
-            hint={target?.kind === "estimate_off_shape" ? "Bu hedef yalnızca GPS ile izlenir" : "Demo: otobüs hareketi"}
+          <Button
+            style={grow}
+            variant="secondary"
+            label="Simülasyonla dene"
+            hint={target?.kind === "estimate_off_shape" ? "Bu hedef yalnızca GPS ile izlenir" : "Otobüs hareketini demo olarak oynatır"}
             disabled={target?.kind === "estimate_off_shape"}
             onPress={() => start(true)}
           />
-        </View>
+        </ButtonRow>
       )}
 
-      <Card>
-        <Text style={[styles.text, { fontWeight: "700" }]} accessibilityRole="header">{line.estimated ? "Hedef numarası" : "İneceğiniz durak"}</Text>
-        <Text style={styles.text}>
-          {target ? `Seçili hedef: ${stopLabel(target)}` : "Hedefi yolculuk sırasında da seçebilirsiniz."}
-        </Text>
-        {tracking && target && prog?.target?.id === target.id && (line.estimated ? directDistance != null : prog.target.remaining_m != null) ? (
-          <Text style={styles.text}>
-            {line.estimated ? `Yaklaşık kuş uçuşu mesafe: ${spokenDistance(directDistance ?? 0)}`
-              : `Kalan yol: ${spokenDistance(prog.target.remaining_m ?? 0)}`}
-          </Text>
-        ) : null}
-        {tracking && target && prog?.target?.id === target.id && (
-          (line.estimated && (prog.near_estimated_target || (directDistance ?? Infinity) <= 100)) || (!line.estimated && prog.arrived)
-        ) ? (
-          <View style={{ backgroundColor: "#dc2626", borderRadius: 10, padding: 10 }}>
-            <Text style={[styles.text, { fontWeight: "800", color: "#fff" }]}>İNECEĞİNİZ DURAK — ŞİMDİ İNİN!</Text>
-          </View>
-        ) : tracking && target && prog?.target?.id === target.id && (
-          (line.estimated && (directDistance ?? Infinity) <= 280) || (!line.estimated && (prog.target.remaining_m ?? Infinity) <= 300)
-        ) ? (
-          <View style={{ backgroundColor: "#d97706", borderRadius: 10, padding: 10 }}>
-            <Text style={[styles.text, { fontWeight: "800", color: "#fff" }]}>İNECEĞİNİZ DURAK YAKLAŞIYOR — DÜĞMEYE BASIN</Text>
-          </View>
+      <TickFrame color={target ? t.c.accent : undefined} style={{ padding: SPACE.lg, gap: SPACE.sm }}>
+        <T v="muted" accessibilityRole="header">{line.estimated ? "Seçili hedef" : "İneceğiniz durak"}</T>
+        <T v="title" accessibilityLiveRegion="polite">
+          {target ? stopLabel(target) : "Henüz seçilmedi"}
+        </T>
+        {!target ? <T v="body">Hedefi yolculuk sırasında da seçebilirsiniz.</T> : null}
+        {remainingShown ? (
+          <Readout
+            label={line.estimated ? "Kuş uçuşu mesafe" : "Kalan yol"}
+            value={String(Math.round(line.estimated ? directDistance ?? 0 : prog!.target!.remaining_m ?? 0))}
+            unit="m"
+          />
         ) : null}
         {tracking && !line.estimated && prog?.next_stop ? (
-          <Text style={styles.text}>Sıradaki durak: {prog.next_stop.name}</Text>
+          <T v="body" color={t.c.ink}>{`Sıradaki durak: ${prog.next_stop.name}`}</T>
         ) : null}
         {tracking && sim && target?.kind === "estimate_off_shape" ? (
-          <Text style={styles.muted}>Bu hedef krokinin dışında. Yakınlık uyarısı için GPS takibini kullanın.</Text>
+          <T v="muted">Bu hedef krokinin dışında. Yakınlık uyarısı için GPS takibini kullanın.</T>
         ) : null}
-        {line.estimated ? (
-          <View style={styles.row}>
-            <TextInput
-              accessibilityLabel="Hedef numarası"
-              value={targetCode}
-              onChangeText={setTargetCode}
-              inputMode="numeric"
-              maxLength={3}
-              onSubmitEditing={selectByCode}
-              placeholder="Numara"
-              placeholderTextColor={colors.muted}
-              style={{ flex: 1, minHeight: 48, borderWidth: 1, borderColor: colors.line, borderRadius: 10, paddingHorizontal: 12, color: colors.text }}
-            />
-            <BigButton label="Hedefi seç" onPress={selectByCode} />
-          </View>
-        ) : null}
-      </Card>
+      </TickFrame>
 
-      {tracking ? (
-        <View style={{ height: 240 }}>
-          {target ? (
-            <LeafletMap
-              lat={target.lat}
-              lng={target.lng}
-              busLat={pos.lat}
-              busLng={pos.lng}
-              line={line.id}
-              personLabel="İneceğiniz durak"
-            />
-          ) : (
-            <LeafletMap lat={pos.lat} lng={pos.lng} line={line.id} meAsBus />
-          )}
+      {line.estimated ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: SPACE.md }}>
+          <Field
+            inline
+            label="Hedef numarası"
+            value={targetCode}
+            onChangeText={setTargetCode}
+            inputMode="numeric"
+            maxLength={3}
+            onSubmitEditing={selectByCode}
+            placeholder="Örneğin 12"
+          />
+          <Button variant="primary" label="Hedefi seç" onPress={selectByCode} />
         </View>
       ) : null}
 
-      {line.stops.map((s) => (
-        <Pressable
-          key={s.id}
-          accessibilityRole="button"
-          accessibilityLabel={stopLabel(s)}
-          accessibilityState={{ selected: target?.id === s.id }}
-          onPress={() => selectTarget(s)}
-          style={[styles.card, { paddingVertical: 10, borderColor: target?.id === s.id ? colors.brand : colors.line, borderWidth: target?.id === s.id ? 2 : 1 }]}
-        >
-          <Text style={styles.text}>{s.code ? stopLabel(s) : `${s.seq}. ${stopLabel(s)}`}</Text>
-        </Pressable>
-      ))}
-      {line.route_image_url ? <BigButton label="Orijinal güzergâh krokisini aç" onPress={() => openSource(line.route_image_url)} /> : null}
-    </ScrollView>
+      {tracking
+        ? mapBox(240, target ? (
+          <LeafletMap
+            lat={target.lat}
+            lng={target.lng}
+            busLat={pos.lat}
+            busLng={pos.lng}
+            line={line.id}
+            personLabel="İneceğiniz durak"
+          />
+        ) : (
+          <LeafletMap lat={pos.lat} lng={pos.lng} line={line.id} meAsBus />
+        ))
+        : null}
+
+      {line.stops.length ? (
+        <View>
+          <T v="title" accessibilityRole="header" style={{ marginBottom: SPACE.sm }}>
+            {line.estimated ? "Rota noktaları" : "Duraklar"}
+          </T>
+          {line.stops.map((st, i) => {
+            const on = target?.id === st.id;
+            // Kodlu noktaların adı numarayı zaten içerir; numara yalnızca kodsuz duraklarda başa yazılır
+            const num = st.code ? null : String(st.seq);
+            return (
+              <ListRow
+                key={st.id}
+                last={i === line.stops.length - 1}
+                selected={on}
+                a11yLabel={`${num ? `${num}. ` : ""}${stopLabel(st)}${on ? ", seçili hedef" : ""}`}
+                hint={on ? undefined : "Bu durağı hedef olarak seçer"}
+                onPress={() => selectTarget(st)}
+              >
+                {num ? <T v="lead" color={on ? t.c.accent : t.c.muted} style={{ minWidth: 40, fontVariant: ["tabular-nums"] }}>{num}</T> : null}
+                <T v="body" color={t.c.ink} style={{ flex: 1 }}>{stopLabel(st)}</T>
+                {on ? <T v="small" color={t.c.accent} style={{ fontWeight: t.weight.strong }}>Hedef</T> : null}
+              </ListRow>
+            );
+          })}
+        </View>
+      ) : null}
+      {line.route_image_url ? (
+        <>
+          <Rule />
+          <Button role="link" label="Orijinal güzergâh krokisini aç" onPress={() => openSource(line.route_image_url)} />
+        </>
+      ) : null}
+    </Screen>
   );
 }
