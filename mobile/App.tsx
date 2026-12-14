@@ -1,6 +1,7 @@
 import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
-import { Pressable, SafeAreaView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Glyph, GlyphName } from "./src/components/Glyph";
 import { Button, T } from "./src/components/ui";
 import MapScreen from "./src/screens/MapScreen";
@@ -26,11 +27,13 @@ function Shell() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { online, source } = useApp();
   const t = useTheme();
+  // Android kenardan kenara çizer: durum çubuğu ve hareket çubuğu kadar boşluk bırak
+  const insets = useSafeAreaInsets();
   const Active = TABS.find((x) => x.key === tab)!.Screen;
   const statusA11y = `${online ? "Sunucu bağlı" : "Sunucuya ulaşılamıyor"}. Konum: ${SOURCE_TR[source]}.`;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.c.paper }}>
+    <View style={{ flex: 1, backgroundColor: t.c.paper, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
       <StatusBar style="light" />
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: SPACE.sm, borderBottomWidth: 1, borderBottomColor: t.c.rule }}>
         <View style={{ flex: 1, gap: 2 }}>
@@ -57,7 +60,7 @@ function Shell() {
         {settingsOpen ? <SettingsScreen onClose={() => setSettingsOpen(false)} /> : <Active />}
       </View>
 
-      <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: SPACE.sm, paddingHorizontal: SPACE.sm, paddingTop: SPACE.sm, paddingBottom: SPACE.sm, borderTopWidth: 1, borderTopColor: t.c.rule2, backgroundColor: t.c.paper }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: SPACE.sm, paddingHorizontal: SPACE.sm, paddingTop: SPACE.sm, paddingBottom: SPACE.sm + insets.bottom, borderTopWidth: 1, borderTopColor: t.c.rule2, backgroundColor: t.c.paper }}>
         {TABS.map((x) => {
           const on = tab === x.key && !settingsOpen;
           const isSos = x.key === "sos";
@@ -94,16 +97,18 @@ function Shell() {
           );
         })}
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AppProvider>
-        <Shell />
-      </AppProvider>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <AppProvider>
+          <Shell />
+        </AppProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
