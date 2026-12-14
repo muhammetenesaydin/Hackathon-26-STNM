@@ -8,4 +8,9 @@ export const API_URL = (process.env.EXPO_PUBLIC_API_URL || fallback).replace(/\/
 export const DEMO_POSITION = { lat: 39.7482, lng: 39.4921 };
 
 export const HEARTBEAT_MS = 8000;
-export const LIVE_ANALYSIS_MS = 5000;
+// Canlı mod: bir kare biter bitmez (en az bu kadar arayla) sonraki kare gönderilir
+export const LIVE_MIN_GAP_MS = 700;
+// Çekildikten bu kadar sonra gelen sonuç bayattır; kullanıcı yer değiştirmiş olabilir, okunmaz
+export const LIVE_STALE_MS = 7000;
+// Bu süre boyunca başarılı analiz gelmezse kullanıcı sesli uyarılır
+export const LIVE_SILENCE_ALERT_MS = 10000;

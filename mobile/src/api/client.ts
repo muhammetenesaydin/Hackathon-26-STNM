@@ -2,13 +2,29 @@ import { Platform } from "react-native";
 import { API_URL } from "../config";
 import type { Analysis, Line, Progress, Risk, SosCall } from "./types";
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(API_URL + path, init);
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || `HTTP ${res.status}`);
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
   }
-  return res.json();
+}
+
+async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 15000): Promise<T> {
+  // Ağ askıda kalırsa sonsuza dek beklemek yerine hata ver (kullanıcı sessiz kalmasın)
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(API_URL + path, { ...init, signal: ctrl.signal });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ApiError(body.detail || `HTTP ${res.status}`, res.status);
+    }
+    return res.json();
+  } catch (e: any) {
+    if (e?.name === "AbortError") throw new ApiError("Sunucu zamanında yanıt vermedi", 0);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const json = (body: unknown): RequestInit => ({
@@ -51,7 +67,7 @@ export const api = {
       form.append("lng", String(p.lng));
     }
     if (p.heading != null) form.append("heading", String(p.heading));
-    return request("/api/vision/analyze", { method: "POST", body: form });
+    return request("/api/vision/analyze", { method: "POST", body: form }, isVideo ? 60000 : 25000);
   },
   heartbeat: (body: { user_id: string; name?: string; lat?: number; lng?: number; mode: string; phone?: string; emergency_contact?: string }) =>
     request<{ nearby_risks: Risk[] }>("/api/users/heartbeat", json(body)),

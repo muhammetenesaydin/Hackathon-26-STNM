@@ -20,6 +20,7 @@ export interface Analysis {
   model: string;
   latency_ms: number;
   frames_analyzed: number;
+  confirmed?: string[]; // canlı modda ardışık karelerde teyit edilen tehlike türleri
 }
 
 export interface Risk {

@@ -2,10 +2,10 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, ScrollView, Text, View } from "react-native";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import type { Analysis } from "../api/types";
 import { BigButton, Card, colors, SevPill, styles } from "../components/ui";
-import { LIVE_ANALYSIS_MS } from "../config";
+import { LIVE_MIN_GAP_MS, LIVE_SILENCE_ALERT_MS, LIVE_STALE_MS } from "../config";
 import { vibrate } from "../services/haptics";
 import { say } from "../services/speech";
 import { useApp } from "../state/AppContext";
@@ -28,9 +28,33 @@ export default function VisionScreen() {
   const ctx = useRef({ profile, pos, heading });
   ctx.current = { profile, pos, heading };
 
-  async function send(uri: string, kind: "image" | "video" | "live", mime?: string) {
+  // Canlı mod durumu: son başarılı analiz zamanı ve kesinti uyarısı verildi mi
+  const liveRef = useRef(false);
+  const lastOk = useRef(0);
+  const outageAnnounced = useRef(false);
+  const [lastOkAt, setLastOkAt] = useState(0);
+
+  function markOk() {
+    lastOk.current = Date.now();
+    setLastOkAt(lastOk.current);
+    if (outageAnnounced.current) {
+      outageAnnounced.current = false;
+      say("Canlı analiz yeniden çalışıyor.", "medium", { dedupeMs: 0 });
+    }
+  }
+
+  function announceOutage() {
+    if (outageAnnounced.current) return;
+    outageAnnounced.current = true;
+    vibrate("high");
+    say("Dikkat. Canlı analiz şu an yapılamıyor. Bastonunuzla kontrol edin.", "high", { dedupeMs: 0 });
+  }
+
+  /** Bir kareyi/dosyayı analiz eder. Canlı modda hata fırlatır, tek çekimde kullanıcıya okur. */
+  async function send(uri: string, kind: "image" | "video" | "live", mime?: string, capturedAt = Date.now()) {
     const { profile, pos, heading } = ctx.current;
-    if (!profile || busyRef.current) return;
+    if (!profile) return;
+    if (kind !== "live" && busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setError("");
@@ -47,34 +71,81 @@ export default function VisionScreen() {
           ? `Ortak haritaya ${added} yeni risk eklendi${merged ? `, ${merged} mevcut bildirim güçlendirildi` : ""}.`
           : "",
       );
-      // Canlı modda "önünüz açık" gibi bilgileri tekrar tekrar okuma
-      if (kind !== "live" || a.hazards.length) say(a.speech, a.max_severity, { dedupeMs: kind === "live" ? 12000 : 0 });
-      if (a.hazards.length) vibrate(a.max_severity);
+      if (kind === "live") {
+        markOk();
+        // Sunucu canlı modda yalnızca teyitli tehlikeler için metin döner; bayat sonuç okunmaz
+        const stale = Date.now() - capturedAt > LIVE_STALE_MS;
+        if (a.speech && !stale && liveRef.current) {
+          say(a.speech, a.max_severity, { dedupeMs: 10000 });
+          vibrate(a.max_severity);
+        }
+      } else {
+        say(a.speech, a.max_severity, { dedupeMs: 0 });
+        if (a.hazards.length) vibrate(a.max_severity);
+      }
     } catch (e: any) {
+      if (kind === "live") throw e;
       setError(e.message || "Analiz başarısız");
-      if (kind !== "live") say("Analiz yapılamadı. Lütfen bastonunuzla kontrol edin.", "medium");
+      say("Analiz yapılamadı. Lütfen bastonunuzla kontrol edin.", "medium", { dedupeMs: 0 });
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
   }
 
-  async function snap(kind: "image" | "live") {
-    if (!cam.current) return;
-    const photo = await cam.current.takePictureAsync({ quality: 0.6, shutterSound: false, base64: Platform.OS === "web" });
-    if (!photo) return;
-    const uri = Platform.OS === "web" && photo.base64 && !photo.uri.startsWith("data:")
+  async function capture(): Promise<string | null> {
+    if (!cam.current) return null;
+    const photo = await cam.current.takePictureAsync({ quality: 0.5, shutterSound: false, base64: Platform.OS === "web" });
+    if (!photo) return null;
+    return Platform.OS === "web" && photo.base64 && !photo.uri.startsWith("data:")
       ? `data:image/jpeg;base64,${photo.base64}` : photo.uri;
-    await send(uri, kind);
   }
 
-  // Canlı mod: belirli aralıkla kare gönder
+  async function snap() {
+    const uri = await capture();
+    if (uri) await send(uri, "image");
+  }
+
+  // Canlı mod: bir kare biter bitmez sıradakini gönderir (kuyruk birikmez, sonuç hep güncel)
   useEffect(() => {
+    liveRef.current = live;
     setMode(live ? "vision" : "idle");
     if (!live) return;
     say("Canlı analiz başladı.", "low", { dedupeMs: 0 });
-    const t = setInterval(() => snap("live").catch(() => {}), LIVE_ANALYSIS_MS);
-    return () => clearInterval(t);
+    lastOk.current = Date.now();
+    outageAnnounced.current = false;
+    let cancelled = false;
+
+    // Bekçi: istek askıda kalsa bile belirli süre sonuç gelmezse kullanıcı uyarılır
+    const watchdog = setInterval(() => {
+      if (Date.now() - lastOk.current > LIVE_SILENCE_ALERT_MS) announceOutage();
+    }, 1000);
+
+    (async () => {
+      let failures = 0;
+      while (!cancelled) {
+        const started = Date.now();
+        try {
+          const uri = await capture();
+          if (uri && !cancelled) await send(uri, "live", undefined, started);
+          failures = 0;
+        } catch (e) {
+          // 503 = sunucuda GPU meşgul, kare atlandı: normal durum, sessizce devam
+          if (!(e instanceof ApiError && e.status === 503)) {
+            failures += 1;
+            setError((e as Error).message || "Canlı analiz hatası");
+            if (failures >= 2) announceOutage();
+          }
+        }
+        const wait = Math.max(LIVE_MIN_GAP_MS, failures ? 2000 : 0) - (Date.now() - started);
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      clearInterval(watchdog);
+    };
   }, [live]);
 
   async function pickMedia() {
@@ -104,14 +175,14 @@ export default function VisionScreen() {
         label={busy && !live ? "Analiz ediliyor…" : "Önümde ne var?"}
         hint="Tek fotoğraf çekip sesli uyarı verir"
         disabled={!perm.granted || busy || live}
-        onPress={() => snap("image")}
+        onPress={() => snap()}
       />
       <View style={styles.row}>
         <BigButton
           style={{ flex: 1 }}
           color={live ? "#dc2626" : "#0f9d58"}
           label={live ? "Canlıyı durdur" : "Canlı mod"}
-          hint={`${LIVE_ANALYSIS_MS / 1000} sn'de bir analiz`}
+          hint={live && lastOkAt ? `son analiz ${Math.max(0, Math.round((Date.now() - lastOkAt) / 1000))} sn önce` : "sürekli analiz"}
           disabled={!perm.granted}
           onPress={() => setLive((v) => !v)}
         />
