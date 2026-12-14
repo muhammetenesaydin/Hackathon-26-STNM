@@ -1,26 +1,51 @@
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import * as Speech from "expo-speech";
+import { Platform } from "react-native";
 import type { Severity } from "../api/types";
+import { API_URL } from "../config";
 
 /**
- * Öncelikli sesli uyarı modülü.
- * - Kritik/yüksek uyarı, konuşmakta olan düşük öncelikli mesajı keser.
- * - Aynı mesaj kısa süre içinde tekrar okunmaz (canlı modda gürültüyü önler).
+ * Öncelikli sesli uyarı modülü (Edge-TTS Türkçe kadın sesi: tr-TR-EmelNeural).
+ * - Backend `/api/tts/voice.mp3` MP3 akışını çalar; hata/çevrimdışı durumda `expo-speech` yedeğine düşer.
+ * - Sadece DAHA YÜKSEK öncelikli uyarı konuşmakta olan mesajı keser (canlı modda cümlelerin yarıda kesilmesini önler).
  */
 const RANK: Record<Severity, number> = { low: 0, medium: 1, high: 2, critical: 3 };
 let speakingRank = -1;
+let speakingUntil = 0;
+let audioModePromise: Promise<void> | null = null;
+let currentPlayer: AudioPlayer | null = null;
+let currentWebAudio: HTMLAudioElement | null = null;
 const lastSaid = new Map<string, number>();
 
-export function say(text: string, severity: Severity = "low", opts: { dedupeMs?: number } = {}) {
-  if (!text) return;
-  const now = Date.now();
-  const dedupe = opts.dedupeMs ?? 15000;
-  if (now - (lastSaid.get(text) ?? 0) < dedupe) return;
-  lastSaid.set(text, now);
+function ensureAudioMode(): Promise<void> {
+  if (Platform.OS === "web") return Promise.resolve();
+  if (!audioModePromise) {
+    audioModePromise = setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+  }
+  return audioModePromise;
+}
 
-  const rank = RANK[severity];
-  if (speakingRank >= 0 && rank > speakingRank) Speech.stop();
-  else if (speakingRank > rank) return; // daha önemli bir uyarı okunuyor
-  speakingRank = rank;
+function stopCurrentPlayback() {
+  try {
+    currentPlayer?.pause();
+    currentPlayer?.remove();
+  } catch {
+    // ignore
+  }
+  currentPlayer = null;
+  if (currentWebAudio) {
+    try {
+      currentWebAudio.pause();
+      currentWebAudio.src = "";
+    } catch {
+      // ignore
+    }
+    currentWebAudio = null;
+  }
+  Speech.stop();
+}
+
+function fallbackLocalSpeak(text: string, severity: Severity) {
   Speech.speak(text, {
     language: "tr-TR",
     rate: severity === "critical" ? 1.1 : 1.0,
@@ -30,7 +55,72 @@ export function say(text: string, severity: Severity = "low", opts: { dedupeMs?:
   });
 }
 
+export function say(text: string, severity: Severity = "low", opts: { dedupeMs?: number } = {}) {
+  const clean = text?.trim();
+  if (!clean) return;
+
+  const now = Date.now();
+  if (speakingRank >= 0 && now > speakingUntil) speakingRank = -1;
+
+  const dedupe = opts.dedupeMs ?? 15000;
+  if (now - (lastSaid.get(clean) ?? 0) < dedupe) return;
+
+  const rank = RANK[severity];
+  // Konuşma sürerken yalnızca KRİTİK uyarı mevcut konuşmayı keser; diğerleri cümleyi yarıda bırakmaz
+  if (speakingRank >= 0) {
+    if (rank === RANK.critical && speakingRank < RANK.critical) stopCurrentPlayback();
+    else return;
+  }
+
+  lastSaid.set(clean, now);
+  speakingRank = rank;
+  speakingUntil = now + 6000;
+
+  const rate = severity === "critical" ? "+22%" : "+15%";
+  const url = `${API_URL}/api/tts/voice.mp3?text=${encodeURIComponent(clean.slice(0, 500))}&rate=${encodeURIComponent(rate)}`;
+
+  if (Platform.OS === "web") {
+    try {
+      const audio = new Audio(url);
+      currentWebAudio = audio;
+      audio.onended = () => { speakingRank = -1; };
+      audio.onerror = () => fallbackLocalSpeak(clean, severity);
+      audio.play().catch(() => fallbackLocalSpeak(clean, severity));
+    } catch {
+      fallbackLocalSpeak(clean, severity);
+    }
+    return;
+  }
+
+  ensureAudioMode().then(() => {
+    try {
+      const player = createAudioPlayer({ uri: url }, { downloadFirst: true });
+      currentPlayer = player;
+      let started = false;
+
+      player.addListener("playbackStatusUpdate", (status) => {
+        if (status.isLoaded && !started && currentPlayer === player) {
+          started = true;
+          try { player.play(); } catch { fallbackLocalSpeak(clean, severity); }
+        }
+        if (status.didJustFinish) {
+          speakingRank = -1;
+          if (currentPlayer === player) {
+            currentPlayer = null;
+            try { player.remove(); } catch { /* ignore */ }
+          }
+        }
+      });
+
+      // Zaten yüklüyse hemen başlat
+      try { player.play(); } catch { /* loaded listener başlatacak */ }
+    } catch {
+      fallbackLocalSpeak(clean, severity);
+    }
+  });
+}
+
 export const stopSpeech = () => {
   speakingRank = -1;
-  Speech.stop();
+  stopCurrentPlayback();
 };

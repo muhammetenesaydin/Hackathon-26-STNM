@@ -74,13 +74,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         setOnline(true);
         setNearby(res.nearby_risks);
-        const fresh = res.nearby_risks.find((r) => !announced.current.has(r.id) && r.severity !== "low");
-        if (fresh) {
-          announced.current.add(fresh.id);
-          const who = fresh.report_count > 1 ? `${fresh.report_count} bildirimle doğrulanmış` : "başka bir kullanıcının bildirdiği";
-          say(`Ortak harita uyarısı: ${spokenDistance(fresh.distance_m ?? 0)} yakınınızda ${who} ${fresh.label.toLowerCase()} var.`, fresh.severity);
-          vibrate(fresh.severity);
-        }
+        // Ortak harita sesli ön uyarısı şimdilik devre dışı (harita verisi güncellenmeye devam eder)
       } catch {
         setOnline(false);
       }

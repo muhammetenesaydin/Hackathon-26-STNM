@@ -20,15 +20,31 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["CAMERA", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "VIBRATE"],
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "VIBRATE"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      ["expo-camera", { "cameraPermission": "Çevrenizdeki engelleri analiz etmek için kamera kullanılır." }],
-      ["expo-location", { "locationWhenInUsePermission": "Riskleri haritaya eklemek, SOS konumu ve durak bildirimleri için konum kullanılır." }]
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Çevrenizdeki engelleri analiz etmek için kamera kullanılır."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Riskleri haritaya eklemek, SOS konumu ve durak bildirimleri için konum kullanılır."
+        }
+      ],
+      "expo-audio"
     ]
   }
 }

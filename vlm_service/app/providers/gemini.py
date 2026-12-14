@@ -37,7 +37,9 @@ class GeminiProvider(VLMProvider):
                     model=self.model,
                     contents=contents,
                     config=types.GenerateContentConfig(
-                        response_mime_type="application/json", temperature=0.2
+                        response_mime_type="application/json",
+                        temperature=0.1,
+                        max_output_tokens=300,
                     ),
                 )
                 log.info("Gemini anahtar #%d/%d ile yanıt alındı", key_idx + 1, total)

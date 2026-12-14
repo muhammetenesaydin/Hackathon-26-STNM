@@ -8,16 +8,22 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 HazardType = Literal[
-    "obstacle",      # kaldırımda/yolda engel (kutu, bank, direk, araç vb.)
-    "stairs",        # merdiven / basamak
-    "construction",  # yol çalışması, kazı, bariyer
-    "crossing",      # yaya geçidi / karşıya geçiş alanı
-    "vehicle",       # hareketli/yaklaşan araç
-    "pothole",       # çukur, açık rögar
-    "ice",           # buzlanma, kar, kaygan zemin
-    "curb",          # kaldırım kenarı / seviye farkı
-    "person",        # yaya / kalabalık
-    "door",          # kapı / giriş
+    "obstacle",          # kaldırımda/yolda genel engel
+    "stairs",            # merdiven / basamak
+    "construction",      # yol çalışması, kazı, inşaat bariyeri
+    "crossing",          # yaya geçidi / karşıya geçiş alanı
+    "vehicle",           # hareketli/yaklaşan araç
+    "pothole",           # çukur, kırık/bozuk kaldırım
+    "ice",               # buzlanma, kaygan zemin
+    "blocked_sidewalk",  # kaldırım işgali (park etmiş araç, moloz, konteyner, tezgâh)
+    "flood",             # su birikintisi, su baskını, çamur
+    "snow_pile",         # kar yığını, kürenmemiş kaldırım
+    "open_manhole",      # açık rögar, eksik mazgal
+    "tactile_broken",    # bozuk/kopmuş sarı kılavuz şerit
+    "fallen_hazard",     # devrilmiş ağaç dalı, direk, baş hizasında sarkan engel
+    "curb",              # kaldırım kenarı / seviye farkı
+    "person",            # yaya / kalabalık
+    "door",              # kapı / giriş
     "other",
 ]
 Severity = Literal["low", "medium", "high", "critical"]

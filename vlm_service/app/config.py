@@ -50,6 +50,8 @@ class Settings:
     # gemini | openai_compat | mock
     VLM_PROVIDER = os.getenv("VLM_PROVIDER", "gemini")
     VLM_MODEL = os.getenv("VLM_MODEL", "gemini-2.5-flash")
+    # Gemini Live API (WebSocket) modeli
+    VLM_LIVE_MODEL = os.getenv("VLM_LIVE_MODEL", "gemini-4-live")
     # Birden fazla anahtar GEMINI_API_KEY=k1,k2 veya GEMINI_API_KEY_1..N ile verilebilir (rotasyon)
     GEMINI_API_KEYS = _collect_gemini_keys()
     OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "http://localhost:11434/v1")

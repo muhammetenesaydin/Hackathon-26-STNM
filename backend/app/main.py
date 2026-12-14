@@ -23,6 +23,7 @@ from .modules.risks import service as risk_service
 from .modules.risks.router import router as risks_router
 from .modules.sos.router import router as sos_router
 from .modules.transit.router import router as transit_router
+from .modules.tts.router import router as tts_router
 from .modules.users.router import router as users_router
 from .modules.vision.router import router as vision_router
 
@@ -63,7 +64,7 @@ async def unhandled(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Sunucu hatası"})
 
 
-for r in (vision_router, risks_router, sos_router, users_router, transit_router, events_router):
+for r in (vision_router, risks_router, sos_router, users_router, transit_router, events_router, tts_router):
     app.include_router(r)
 
 

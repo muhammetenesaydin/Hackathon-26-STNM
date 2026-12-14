@@ -9,10 +9,11 @@ import asyncio
 import logging
 import time
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket
 
 from .config import settings
 from .image_utils import process_image_sync
+from .live import handle_live_websocket
 from .providers.registry import build_provider
 from .schema import AnalysisResult
 
@@ -57,9 +58,15 @@ def health():
         "status": "ok",
         "provider": settings.VLM_PROVIDER,
         "model": settings.VLM_MODEL,
+        "live_model": settings.VLM_LIVE_MODEL,
         "fallback": settings.VLM_FALLBACK_PROVIDER or None,
         "gemini_key_count": len(settings.GEMINI_API_KEYS),
     }
+
+
+@app.websocket("/v1/live")
+async def live_stream(ws: WebSocket):
+    await handle_live_websocket(ws)
 
 
 @app.post("/v1/analyze", response_model=AnalysisResult)

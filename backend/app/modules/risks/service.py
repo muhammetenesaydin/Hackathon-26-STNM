@@ -15,21 +15,37 @@ log = logging.getLogger("risks")
 
 SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
-# Haritaya alınacak tür -> geçerlilik süresi (saat). Araç/insan gibi geçici şeyler haritaya girmez.
+# Haritaya alınacak tür -> geçerlilik süresi (saat).
+# Yalnızca sonradan ortaya çıkan / günlük değişebilen yol riskleri haritaya girer.
 TTL_HOURS = {
     "construction": 72,
     "pothole": 24 * 7,
     "ice": 12,
-    "obstacle": 6,
-    "stairs": 24 * 30,
-    "crossing": 24 * 30,
-    "curb": 24 * 30,
-    "other": 6,
+    "blocked_sidewalk": 6,
+    "flood": 12,
+    "snow_pile": 24,
+    "open_manhole": 72,
+    "tactile_broken": 24 * 14,
+    "fallen_hazard": 48,
 }
 TYPE_TR = {
-    "construction": "Yol çalışması", "pothole": "Çukur", "ice": "Buzlanma", "obstacle": "Engel",
-    "stairs": "Merdiven", "crossing": "Yaya geçidi", "curb": "Kaldırım kenarı", "other": "Diğer",
-    "vehicle": "Araç", "person": "Yaya", "door": "Kapı",
+    "construction": "Yol çalışması",
+    "pothole": "Çukur / Bozuk zemin",
+    "ice": "Buzlanma",
+    "blocked_sidewalk": "Kaldırım işgali",
+    "flood": "Su birikintisi",
+    "snow_pile": "Kar yığını",
+    "open_manhole": "Açık rögar / Mazgal",
+    "tactile_broken": "Bozuk kılavuz şerit",
+    "fallen_hazard": "Devrilmiş / Sarkan engel",
+    "obstacle": "Engel",
+    "stairs": "Merdiven",
+    "crossing": "Yaya geçidi",
+    "curb": "Kaldırım kenarı",
+    "other": "Diğer",
+    "vehicle": "Araç",
+    "person": "Yaya",
+    "door": "Kapı",
 }
 DIRECTION_BEARING = {"front": 0, "front_left": -35, "front_right": 35, "left": -80, "right": 80}
 
