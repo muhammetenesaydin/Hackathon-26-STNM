@@ -38,7 +38,7 @@ flowchart LR
 
 - **VLM ayrı servis**: GPU'lu ayrı makineye taşınabilir, bağımsız ölçeklenir. Backend yalnızca `AnalysisResult` sözleşmesini bilir.
 - **Model değişimi = yapılandırma**: `.env` içinde `VLM_PROVIDER` / `VLM_MODEL`. Yeni model = `VLMProvider`'dan türeyen tek dosya + `registry.py`'de bir satır. İnce ayarlı kendi modelimiz vLLM ile sunulursa `openai_compat` sağlayıcısıyla kod değişmeden bağlanır.
-- **Yedek sağlayıcı**: Ana model hata verirse `VLM_FALLBACK_PROVIDER` devreye girer (demo internetsiz kalırsa `mock`). Mock yanıtları `provider: "mock"` olarak işaretlenir, gerçek analiz gibi sunulmaz.
+- **Yedek sağlayıcı**: Ana model hata verirse `VLM_FALLBACK_PROVIDER` ile tanımlı gerçek bir sağlayıcı (ör. `openai_compat`) devreye girer. `mock` yedek olarak kullanılmaz; yalnızca internetsiz demo için `VLM_PROVIDER=mock` ile açıkça seçilir. Gemini Live bağlanamazsa canlı mod, kareleri ana modelle tek tek analiz eder.
 - **Ortak harita kuralları** (`modules/risks/service.py`):
   - Haritaya yalnızca kalıcı türler girer (araç/yaya gibi geçici nesneler girmez), seviye ≥ orta, güven ≥ 0,5.
   - Tehlike, pusula yönü ve tahmini mesafeyle kullanıcının önüne yerleştirilir.

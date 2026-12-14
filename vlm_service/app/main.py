@@ -34,8 +34,10 @@ def get_provider(name: str):
 async def _run(fn_name: str, *args) -> AnalysisResult:
     """Ana sağlayıcıyı dener; hata olursa yapılandırılmış yedeğe düşer."""
     chain = [settings.VLM_PROVIDER]
-    if settings.VLM_FALLBACK_PROVIDER and settings.VLM_FALLBACK_PROVIDER != settings.VLM_PROVIDER:
-        chain.append(settings.VLM_FALLBACK_PROVIDER)
+    fb = settings.VLM_FALLBACK_PROVIDER
+    # mock gerçek analiz yapmaz; yalnızca ana sağlayıcı olarak (VLM_PROVIDER=mock) seçilebilir
+    if fb and fb != settings.VLM_PROVIDER and fb != "mock":
+        chain.append(fb)
     last_err = None
     for name in chain:
         try:
@@ -59,7 +61,7 @@ def health():
         "provider": settings.VLM_PROVIDER,
         "model": settings.VLM_MODEL,
         "live_model": settings.VLM_LIVE_MODEL,
-        "fallback": settings.VLM_FALLBACK_PROVIDER or None,
+        "fallback": (settings.VLM_FALLBACK_PROVIDER if settings.VLM_FALLBACK_PROVIDER != "mock" else None) or None,
         "gemini_key_count": len(settings.GEMINI_API_KEYS),
     }
 
