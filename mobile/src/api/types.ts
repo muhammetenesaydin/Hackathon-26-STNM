@@ -43,21 +43,33 @@ export interface Stop {
   lat: number;
   lng: number;
   seq: number;
-  dist_from_start_m: number;
-  remaining_m?: number;
+  dist_from_start_m: number | null;
+  remaining_m?: number | null;
   direct_m?: number;
+  code?: string;
+  kind?: "estimated" | "estimate_off_shape" | "map_candidate";
+  landmark?: string;
 }
 
-export interface Line {
+export interface LineSummary {
   id: string;
   ref: string;
   name: string;
   color: string;
   verified: boolean;
+  estimated?: boolean;
   data_note: string;
+  tracking_available?: boolean;
+  route_image_url?: string;
+  source_url?: string;
+  published_stops?: string[];
+  stop_source_url?: string;
+  stop_count?: number;
+}
+
+export interface Line extends LineSummary {
   stops: Stop[];
   shape: [number, number][];
-  stop_count?: number;
 }
 
 export interface Progress {
@@ -68,6 +80,7 @@ export interface Progress {
   after_next: Stop | null;
   target: Stop | null;
   stops_until_target: number | null;
+  near_estimated_target?: boolean;
   arrived: boolean;
 }
 

@@ -90,3 +90,39 @@ def test_transit_progress(client):
     p = client.post("/api/transit/track", json={"line_id": "D1", "lat": target["lat"], "lng": target["lng"],
                                                 "target_stop_id": target["id"]}).json()
     assert p["arrived"]
+
+
+def test_transit_estimated_points_are_numbered_and_only_announce_proximity(client):
+    lines = client.get("/api/transit/lines").json()
+    plans = {line["ref"]: line for line in lines if line.get("estimated")}
+    assert plans.keys() == {"1", "2", "3", "4", "6", "7", "9", "10", "14-B"}
+    assert all(plan["tracking_available"] and not plan["verified"] for plan in plans.values())
+    assert sum(plan["stop_count"] for plan in plans.values()) == 177
+    matched = 0
+    for summary in plans.values():
+        plan = client.get(f"/api/transit/lines/{summary['id']}").json()
+        assert len(plan["shape"]) > 2
+        assert [s["code"] for s in plan["stops"]] == [str(i) for i in range(1, summary["stop_count"] + 1)]
+        for stop in plan["stops"]:
+            if stop["kind"] == "map_candidate":
+                assert stop["map_reference_url"] and stop["distance_to_estimated_shape_m"] <= 55
+                matched += 1
+            progress = client.post("/api/transit/track", json={
+                "line_id": plan["id"], "target_stop_id": stop["id"], "lat": stop["lat"], "lng": stop["lng"],
+            }).json()
+            assert progress["target"]["id"] == stop["id"]
+            assert progress["near_estimated_target"] and not progress["arrived"]
+    assert matched == 14
+
+
+def test_transit_campus_estimate_warns_before_reaching_reference_point(client):
+    plan = client.get("/api/transit/lines/erzincan-14-b").json()
+    assert plan["published_stops"] == ["KYK", "Dörtyol", "ULA KYK", "Yalnızbağ Yerleşkesi"]
+    campus = plan["stops"][-1]
+    assert campus["kind"] == "estimate_off_shape"
+    query = {"line_id": plan["id"], "target_stop_id": campus["id"], "lng": campus["lng"]}
+    near = client.post("/api/transit/track", json={**query, "lat": campus["lat"] - 0.0018}).json()
+    assert 190 < near["target"]["direct_m"] < 220
+    assert near["near_estimated_target"] and not near["arrived"]
+    far = client.post("/api/transit/track", json={**query, "lat": campus["lat"] - 0.004}).json()
+    assert not far["near_estimated_target"] and not far["arrived"]
