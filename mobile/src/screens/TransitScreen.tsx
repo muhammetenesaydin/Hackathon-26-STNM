@@ -81,10 +81,10 @@ export default function TransitScreen() {
       const ti = target ? line.stops.findIndex((s) => s.id === target.id) : 3;
       simDist = line.stops[Math.max(0, ti - 3)].dist_from_start_m;
     }
-    const t = setInterval(async () => {
+    const tick = async (advance: boolean) => {
       let p = posRef.current;
       if (sim) {
-        simDist += (SIM_STEP_M * TRACK_MS) / 1000;
+        if (advance) simDist += (SIM_STEP_M * TRACK_MS) / 1000;
         const [lat, lng] = pointAlong(line.shape, simDist);
         p = { lat, lng };
         setSimulated(p);
@@ -94,7 +94,9 @@ export default function TransitScreen() {
       } catch (e: any) {
         setError(e.message);
       }
-    }, TRACK_MS);
+    };
+    tick(false);
+    const t = setInterval(() => tick(true), TRACK_MS);
     return () => clearInterval(t);
   }, [tracking, sim, line?.id, target?.id]);
 
@@ -113,7 +115,7 @@ export default function TransitScreen() {
 
   if (!line) {
     return (
-      <ScrollView contentContainerStyle={styles.screen}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollScreen}>
         <Text style={styles.h1} accessibilityRole="header">Otobüs Asistanı</Text>
         <Text style={styles.muted}>Bineceğiniz hattı seçin.</Text>
         {error ? <Text style={{ color: "#fca5a5" }}>{error}</Text> : null}

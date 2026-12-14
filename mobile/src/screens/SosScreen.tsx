@@ -58,7 +58,7 @@ export default function SosScreen() {
 
   if (!profile) return null;
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollScreen}>
       <Text style={styles.h1} accessibilityRole="header">Acil Yardım</Text>
       <BigButton
         color={count !== null ? "#7f1d1d" : "#dc2626"}

@@ -88,9 +88,14 @@ export default function VisionScreen() {
 
   if (!perm) return <View style={styles.screen} />;
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={styles.scrollScreen}
+      showsVerticalScrollIndicator
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.h1} accessibilityRole="header">Çevre Analizi</Text>
-      <View style={{ height: 260, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" }}>
+      <View style={{ height: 220, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" }}>
         {perm.granted ? (
           <CameraView ref={cam} style={{ flex: 1 }} facing="back" />
         ) : (

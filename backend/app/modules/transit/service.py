@@ -80,5 +80,5 @@ def progress(line_id: str, lat: float, lng: float, target_stop_id: Optional[str]
         "after_next": info(upcoming[1]) if len(upcoming) > 1 else None,
         "target": tgt,
         "stops_until_target": stops_left,
-        "arrived": bool(tgt and tgt["remaining_m"] <= 30),
+        "arrived": bool(tgt and tgt["remaining_m"] <= 30 and tgt["direct_m"] <= 60),
     }

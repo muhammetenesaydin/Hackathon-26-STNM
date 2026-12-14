@@ -17,13 +17,15 @@ const json = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-/** Dosyayı FormData'ya platforma uygun biçimde ekler (web: Blob, native: {uri,name,type}). */
+/** Dosyayı FormData'ya Expo SDK 58 WinterCG fetch ile uyumlu biçimde ekler. */
 async function appendFile(form: FormData, uri: string, mime: string, name: string) {
+  const res = await fetch(uri);
   if (Platform.OS === "web") {
-    const blob = await (await fetch(uri)).blob();
+    const blob = await res.blob();
     form.append("file", blob, name);
   } else {
-    form.append("file", { uri, name, type: mime } as any);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    form.append("file", { name, type: mime, bytes: async () => bytes } as any);
   }
 }
 

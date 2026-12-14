@@ -63,9 +63,9 @@ const s = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 12 },
   brand: { color: colors.text, fontSize: 18, fontWeight: "900", letterSpacing: 0.5 },
   badge: { fontSize: 12 },
-  tabs: { flexDirection: "row", gap: 6, padding: 8, borderTopWidth: 1, borderTopColor: colors.line },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 14, backgroundColor: colors.card },
+  tabs: { flexDirection: "row", gap: 6, padding: 6, borderTopWidth: 1, borderTopColor: colors.line },
+  tab: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: 12, backgroundColor: colors.card },
   tabOn: { backgroundColor: colors.brand },
-  tabIcon: { fontSize: 22 },
-  tabText: { color: colors.text, fontWeight: "700", fontSize: 14 },
+  tabIcon: { fontSize: 19 },
+  tabText: { color: colors.text, fontWeight: "700", fontSize: 12 },
 });
