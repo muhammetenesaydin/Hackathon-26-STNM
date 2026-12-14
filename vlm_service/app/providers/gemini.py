@@ -25,8 +25,13 @@ class GeminiProvider(VLMProvider):
 
     async def _generate(self, contents) -> AnalysisResult:
         last_err = None
-        for _ in range(len(self.clients)):
-            client = self.clients[self.idx]
+        total = len(self.clients)
+        start = self.idx
+        # Her istekte sıradaki anahtardan başla (round-robin) ki dakikalık limit (RPM) hesaplara dağılsın
+        self.idx = (self.idx + 1) % total
+        for offset in range(total):
+            key_idx = (start + offset) % total
+            client = self.clients[key_idx]
             try:
                 resp = await client.aio.models.generate_content(
                     model=self.model,
@@ -35,12 +40,12 @@ class GeminiProvider(VLMProvider):
                         response_mime_type="application/json", temperature=0.2
                     ),
                 )
+                log.info("Gemini anahtar #%d/%d ile yanıt alındı", key_idx + 1, total)
                 return to_result(parse_model_json(resp.text), self.name, self.model)
             except Exception as e:  # anahtar kotası vb. -> sıradaki anahtar
                 last_err = e
-                log.warning("Gemini anahtar #%s başarısız: %s", self.idx, e)
-                self.idx = (self.idx + 1) % len(self.clients)
-        raise RuntimeError(f"Gemini çağrısı başarısız: {last_err}")
+                log.warning("Gemini anahtar #%d/%d başarısız: %s", key_idx + 1, total, e)
+        raise RuntimeError(f"Gemini çağrısı tüm {total} anahtarda başarısız: {last_err}")
 
     async def analyze_images(self, images: List[bytes], is_video: bool = False) -> AnalysisResult:
         parts = [SYSTEM_PROMPT + ("\n" + VIDEO_HINT if is_video else "")]

@@ -51,14 +51,15 @@ export function SevPill({ severity }: { severity: Severity }) {
 }
 
 export const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 16, gap: 12 },
-  h1: { color: colors.text, fontSize: 24, fontWeight: "800" },
-  text: { color: colors.text, fontSize: 16 },
-  muted: { color: colors.muted, fontSize: 14 },
-  big: { borderRadius: 18, paddingVertical: 20, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", minHeight: 72 },
-  bigText: { color: "#fff", fontSize: 22, fontWeight: "800", textAlign: "center" },
-  bigHint: { color: "#ffffffcc", fontSize: 13, marginTop: 4, textAlign: "center" },
-  card: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.line, gap: 6 },
+  screen: { flex: 1, padding: 14, gap: 10 },
+  scrollScreen: { flexGrow: 1, padding: 14, paddingBottom: 28, gap: 10 },
+  h1: { color: colors.text, fontSize: 21, fontWeight: "800" },
+  text: { color: colors.text, fontSize: 15, lineHeight: 22 },
+  muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  big: { borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", minHeight: 54 },
+  bigText: { color: "#fff", fontSize: 17, fontWeight: "800", textAlign: "center" },
+  bigHint: { color: "#ffffffcc", fontSize: 12, marginTop: 2, textAlign: "center" },
+  card: { backgroundColor: colors.card, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: colors.line, gap: 6 },
   pill: { borderRadius: 99, paddingHorizontal: 10, paddingVertical: 2, alignSelf: "flex-start" },
   pillText: { color: "#fff", fontWeight: "700", fontSize: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },

@@ -113,7 +113,7 @@ export default function TransitScreen() {
 
   if (!line) {
     return (
-      <ScrollView contentContainerStyle={styles.screen}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollScreen}>
         <Text style={styles.h1} accessibilityRole="header">Otobüs Asistanı</Text>
         <Text style={styles.muted}>Bineceğiniz hattı seçin.</Text>
         {error ? <Text style={{ color: "#fca5a5" }}>{error}</Text> : null}

@@ -58,6 +58,7 @@ def health():
         "provider": settings.VLM_PROVIDER,
         "model": settings.VLM_MODEL,
         "fallback": settings.VLM_FALLBACK_PROVIDER or None,
+        "gemini_key_count": len(settings.GEMINI_API_KEYS),
     }
 
 
