@@ -22,7 +22,7 @@ _load_env(ROOT / ".env")
 class Settings:
     DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(ROOT / 'backend' / 'yolgozu.db').as_posix()}")
     VLM_SERVICE_URL = os.getenv("VLM_SERVICE_URL", "http://127.0.0.1:8001")
-    VLM_TIMEOUT_S = float(os.getenv("VLM_TIMEOUT_S", "60"))
+    VLM_TIMEOUT_S = float(os.getenv("VLM_TIMEOUT_S", "20"))  # VLM servisiyle aynı değer; backend +5 sn bekler
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*").split(",")
 

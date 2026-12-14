@@ -90,3 +90,49 @@ def test_transit_progress(client):
     p = client.post("/api/transit/track", json={"line_id": "D1", "lat": target["lat"], "lng": target["lng"],
                                                 "target_stop_id": target["id"]}).json()
     assert p["arrived"]
+
+
+# ---------- Canlı mod ardışık kare teyidi ----------
+from backend.app.modules.vision import live_filter  # noqa: E402
+
+H_CONS = {"type": "construction", "label": "Yol çalışması", "severity": "high", "direction": "front", "confidence": 0.8}
+H_PERSON = {"type": "person", "label": "Yaya", "severity": "low", "direction": "front", "confidence": 0.9}
+H_STAIRS = {"type": "stairs", "label": "Merdiven başı", "severity": "critical", "direction": "front", "confidence": 0.9}
+
+
+def test_live_single_frame_is_not_announced():
+    live_filter.reset("L1")
+    assert live_filter.confirm("L1", [H_CONS]) == []          # tek kare: teyit yok
+    assert live_filter.confirm("L1", [H_CONS]) == [H_CONS]    # ikinci kare: teyitli
+
+
+def test_live_flicker_and_low_severity_filtered():
+    live_filter.reset("L2")
+    live_filter.confirm("L2", [H_CONS])
+    live_filter.confirm("L2", [])
+    live_filter.confirm("L2", [])
+    assert live_filter.confirm("L2", [H_CONS]) == []          # pencerede yalnız 1 kez görüldü
+    live_filter.reset("L3")
+    live_filter.confirm("L3", [H_PERSON])
+    assert live_filter.confirm("L3", [H_PERSON]) == []        # düşük seviye canlıda okunmaz
+
+
+def test_live_critical_high_confidence_is_immediate():
+    live_filter.reset("L4")
+    assert live_filter.confirm("L4", [H_STAIRS]) == [H_STAIRS]
+    assert live_filter.build_speech([H_STAIRS]).startswith("Dikkat!")
+
+
+def test_live_endpoint_maps_only_confirmed(client):
+    live_filter.reset("live-u")
+    def live(lat):
+        return client.post("/api/vision/analyze", files={"file": ("f.jpg", b"x", "image/jpeg")},
+                           data={"user_id": "live-u", "kind": "live", "lat": lat, "lng": 39.1}).json()
+    first = live(39.3)
+    # 1. kare: yalnızca kritik+yüksek güvenli araç hemen okunur; yol çalışması teyit bekler,
+    # araç geçici olduğu için haritaya girmez
+    assert first["analysis"]["confirmed"] == ["vehicle"] and first["mapped_risks"] == []
+    second = live(39.3)
+    assert set(second["analysis"]["confirmed"]) == {"vehicle", "construction"}
+    assert [m["type"] for m in second["mapped_risks"]] == ["construction"]
+    assert "obstacle" not in second["analysis"]["confirmed"]  # düşük güvenli tespit hiç okunmaz
