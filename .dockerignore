@@ -10,5 +10,7 @@
 !vlm_service/requirements.txt
 !vlm_service/app/
 !vlm_service/app/**
+!deploy/
+!deploy/start-cloud.sh
 **/__pycache__/
 **/*.pyc
