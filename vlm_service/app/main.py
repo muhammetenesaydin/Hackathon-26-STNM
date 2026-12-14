@@ -20,7 +20,7 @@ from .schema import AnalysisResult
 logging.basicConfig(level=settings.LOG_LEVEL, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger("vlm")
 
-app = FastAPI(title="YolGözü VLM Servisi", version="1.0")
+app = FastAPI(title="Yoldaş VLM Servisi", version="1.0")
 
 _providers: dict = {}
 

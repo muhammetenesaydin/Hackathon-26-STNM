@@ -1,4 +1,4 @@
-"""YolGözü API — mobil uygulama ve yönetim paneli için tek giriş noktası.
+"""Yoldaş API — mobil uygulama ve yönetim paneli için tek giriş noktası.
 
 Çalıştırma (proje kökünden):  uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 """
@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI):
     task.cancel()
 
 
-app = FastAPI(title="YolGözü API", version="1.0", lifespan=lifespan)
+app = FastAPI(title="Yoldaş API", version="1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
 

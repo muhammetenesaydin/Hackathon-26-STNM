@@ -1,4 +1,4 @@
-# YolGözü — tüm servisleri ayrı pencerelerde başlatır (Windows PowerShell)
+# Yoldaş — tüm servisleri ayrı pencerelerde başlatır (Windows PowerShell)
 # Kullanım:  .\start.ps1        (proje kökünden)
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not (Test-Path "$root\.env")) { Copy-Item "$root\.env.example" "$root\.env"; Write-Host ".env oluşturuldu — GEMINI_API_KEY ekleyin." }

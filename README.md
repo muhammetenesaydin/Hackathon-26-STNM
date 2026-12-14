@@ -51,7 +51,7 @@ GDG on Campus Erzincan Binali Yıldırım Üniversitesi · 14 Aralık 2026
 
 | | |
 |---|---|
-| **Proje** | **Yoldaş**: görme engelli bireyler için yapay zekâ destekli yol arkadaşı. Uygulamanın içinde çalışma adı olan *YolGözü* görünür. |
+| **Proje** | **Yoldaş**: görme engelli bireyler için yapay zekâ destekli yol arkadaşı. |
 | **Takım** | Takım 07 · **STNM** |
 | **Üyeler** | **Talha Zincirkıran** · **Büşra Erdem** · **Muhammet Enes Aydın** |
 | **Etkinlik** | Hackathon'26 · GDG on Campus Erzincan Binali Yıldırım Üniversitesi |

@@ -1,4 +1,4 @@
-# YolGözü mobil dağıtımı
+# Yoldaş mobil dağıtımı
 
 React Native uygulaması `mobile/` dizininde. EAS, Android ve iOS uygulamalarını bulutta derler. Kurulan deneme sürümü Expo Go veya açık bir Metro sunucusu gerektirmez.
 
